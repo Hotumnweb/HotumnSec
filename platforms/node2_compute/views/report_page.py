@@ -261,9 +261,7 @@ def _source_short(source: str) -> str:
     text = str(source or "")
     if "上传" in text:
         return "手动上传"
-    if "最新" in text:
-        return "最新证据"
-    if "任务" in text:
+    if "Node1" in text or "任务" in text:
         return "Node1 任务"
     return text[:12] or "—"
 
