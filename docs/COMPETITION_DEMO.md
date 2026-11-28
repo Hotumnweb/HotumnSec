@@ -1,5 +1,7 @@
 # 警链智析 · 赛场演示完整步骤
 
+> **架构变更（2026-11-28）**：主平台已移出“图数据与工具 / Neo4j 操作台”，图分析改由 Node3 独立图平台承担。本文保留为旧版主平台演示稿；三平台联调以 `handoff/README.md` 和两份平台提示词为准。
+
 > 主数据：`data/imports/ibm-hi-small_flow.csv`（由 `data/prepared/ibm-hi-small_flow.csv` 复制，44,769 条）  
 > 备用数据：`data/imports/synthetic_aml.csv`（由 `data/synthetic_aml/transactions.csv` 复制，42,175 条）  
 > 适用版本：`4a8cd3b` 恢复版  

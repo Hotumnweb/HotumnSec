@@ -5,7 +5,8 @@
 - 本机只做任务下发、调度决策、状态管理、日志与结果汇总；
 - 不运行大模型、不运行图数据库；
 - 大模型能力调用 Node2（GPU 算力中心）；
-- 图数据与重工具调用 Node3（工具与图数据节点）。
+- 图数据与图分析由 Node3 图平台承担；
+- 本平台只保留：调度总览、元智能体调度、自主分析、任务队列、规则指标、研判报告、节点状态。
 
 启动：
     conda activate fraud_agent
@@ -17,10 +18,8 @@ import streamlit as st
 
 from workbench import services, theme
 from workbench.pages import (
-    graph_page,
     meta_agent_page,
     metrics,
-    neo4j_console,
     orchestration,
     overview,
     reports_page,
@@ -46,8 +45,6 @@ PAGES = {
     "元智能体调度": orchestration.render,
     "元智能体自主分析": meta_agent_page.render,
     "任务队列": tasks_page.render,
-    "图数据与工具": graph_page.render,
-    "Neo4j 操作台": neo4j_console.render,
     "规则与指标": metrics.render,
     "研判报告": reports_page.render,
     "节点与工具": system_page.render,

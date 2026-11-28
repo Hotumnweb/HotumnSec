@@ -1,5 +1,8 @@
 # -*- coding: utf-8 -*-
-"""Neo4j 操作台：现场执行只读 Cypher，验证图谱结构与规则结果。"""
+"""Neo4j 操作台（已从 Node1 主平台移出）。
+
+保留此文件作为 Node3 图平台的实现参考；主平台不再显示该页面。
+"""
 
 from __future__ import annotations
 
