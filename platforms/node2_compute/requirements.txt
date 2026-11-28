@@ -1,0 +1,4 @@
+# Node2 算力平台运行依赖（主平台 requirements 已包含时无需重复安装）
+streamlit>=1.50
+requests>=2.28
+pandas>=2.0

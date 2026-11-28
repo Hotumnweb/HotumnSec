@@ -1,0 +1,11 @@
+{
+  "ollama_base_url": "http://127.0.0.1:11434",
+  "model": "qwen3.5-9b-tools:q4km",
+  "num_ctx": 8192,
+  "temperature": 0.1,
+  "max_tokens": 1800,
+  "think": false,
+  "keep_alive": "10m",
+  "request_timeout_s": 600,
+  "node1_share": ""
+}
