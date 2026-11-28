@@ -125,15 +125,32 @@ python scripts/reset_demo_data.py --all
 
 ### 5. 启动平台
 
+不要直接开一个普通 Streamlit 窗口后随手关掉。用带守护的启动脚本：
+
 ```powershell
-streamlit run app.py --server.port 8501 --server.address 0.0.0.0
+scripts\start_platform.bat
 ```
 
-浏览器打开：
+或者直接双击项目根目录的 `start_platform.bat`。
+
+启动后检查：
+
+```powershell
+Invoke-WebRequest http://127.0.0.1:8501/_stcore/health -UseBasicParsing
+```
+
+返回 `ok` 才打开浏览器：
 
 ```text
 http://127.0.0.1:8501
 ```
+
+注意：
+
+- 守护窗口只最小化，不要关闭；
+- 服务异常退出时脚本会自动重启；
+- Node1 上用 `127.0.0.1`，不要用 Wi-Fi IP；
+- 赛中不要改源码，`runOnSave=false` 已固定。
 
 ### 6. 把本次数据放进导入目录
 
@@ -430,11 +447,30 @@ python scripts/check_llm.py
 2. `python -c "from tools.graph_query import graph_summary; print(graph_summary())"`；
 3. 重启平台后重新下发。
 
-### 情况 4：页面没有刷新
+### 情况 4：浏览器出现 Connection error
+
+这个提示不是“没连互联网”，而是浏览器和 Streamlit 服务端之间的 WebSocket 断了。
+
+处理顺序：
+
+1. 不要关浏览器，先点对话框里的 **Retry**，或按 **F5**；
+2. Node1 上执行健康检查：
+
+```powershell
+Invoke-WebRequest http://127.0.0.1:8501/_stcore/health -UseBasicParsing
+```
+
+返回 `ok` 说明服务正常，刷新页面即可恢复。
+
+3. 如果健康检查失败，说明服务进程退出了，双击 `start_platform.bat`；
+4. 任务记录和报告在本地文件里，重启后到“任务队列”查看；
+5. 如果任务执行到一半服务退出，重新下发一次即可，不要连续点。
+
+### 情况 5：页面没有刷新
 
 按 **F5**，或点击左侧“刷新状态”。
 
-### 情况 5：任务一直不动
+### 情况 6：任务一直不动
 
 1. 看“任务队列”是否变为执行中；
 2. 看后台日志是否有报错；
