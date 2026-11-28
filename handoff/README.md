@@ -112,9 +112,16 @@ Node2 需要读取 Node1 的最新任务/证据。推荐在 Node1 把项目目�
 
 ```powershell
 # Node1 管理员 PowerShell，路径按实际项目目录
+$pw = Read-Host -AsSecureString "jlzx_reader password"
+New-LocalUser -Name "jlzx_reader" -Password $pw -PasswordNeverExpires
+
 New-SmbShare -Name "JingLianShare" `
   -Path "E:\JingLianZhiXi_MultiAgent_FundTrace" `
-  -ReadAccess "Everyone"
+  -ReadAccess "jlzx_reader"
+
+New-NetFirewallRule -DisplayName "JingLianShare SMB from Node2/Node3" `
+  -Direction Inbound -Protocol TCP -LocalPort 445 `
+  -RemoteAddress 192.168.0.200,192.168.0.198 -Action Allow
 ```
 
 Node2/Node3 上可访问：
@@ -144,17 +151,16 @@ Node2/Node3 上可访问：
 
 ## 5. Node2 当前状态（2026-11-28）
 
-Node2 平台已完成功能自测，`8502` 健康检查为 `ok`，GPU/Ollama/报告/日志页面可用。
+**Node2 已通过功能验收与集成验收。**
 
-但**暂不通过联合验收**，因为：
+- 8502 健康检查：`ok`；
+- Node1 共享目录：`\\192.168.0.199\JingLianShare`，`Test-Path` True；
+- 真实任务：`T20261128_210326_0ef9`；
+- 真实证据：`20261128_210337_evidence.json`；
+- 报告来源：`Node1 最新任务 evidence.json`；
+- 页面无“演示镜像/示例数据”；
+- 代码已推送：`e949012`、`9737e2b`。
 
-- Node1 共享目录未真实联通，当前只验证了本地镜像和手动上传；
-- 平台/报告中出现了“演示镜像”字样；
-- 报告把“基于 Node1 evidence”写成了“基于图数据库”；
-- Node2 代码还没有提交到 HotumnSec。
+详细记录见 `handoff/NODE2_ACCEPTANCE.md`。
 
-修复提示词：
-
-`handoff/PROMPT_NODE2_FIX.md`
-
-修复并回传 commit hash 后，再启动 Node3。
+下一步：Node3（192.168.0.198）按 `handoff/PROMPT_NODE3_GRAPH.md` 开始。

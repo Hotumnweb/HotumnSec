@@ -1,6 +1,6 @@
 # 任务：在 Node3 实现“图分析平台”
 
-> 交给 Node3 电脑上的 DeepSeek Harness 执行。  
+> 交给 Node3 电脑（`192.168.0.198`）上的 DeepSeek Harness 执行。  
 > 先通读仓库：https://github.com/Hotumnweb/HotumnSec  
 > 不要修改 Node1 主平台，也不要修改 Node2 算力平台。
 
@@ -179,6 +179,20 @@ if not df.empty:
 
 ```text
 NODE1_SHARE=\\192.168.0.199\JingLianShare
+```
+
+Node3 也使用 Node1 的只读账号 `jlzx_reader`：
+
+```powershell
+net use \\192.168.0.199\JingLianShare `
+  /user:192.168.0.199\jlzx_reader <password> /persistent:yes
+
+Test-Path \\192.168.0.199\JingLianShare\runtime\tasks
+```
+
+平台读取：
+
+```text
 runtime/tasks/*.json
 reports/*_evidence.json
 ```

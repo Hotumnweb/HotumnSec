@@ -6,28 +6,80 @@ $ErrorActionPreference = "Continue"
 $ProjectRoot = Split-Path -Parent $PSScriptRoot
 Set-Location $ProjectRoot
 
-$Python = "C:\Users\Hotumn\.conda\envs\fraud_agent\python.exe"
 $Streamlit = "C:\Users\Hotumn\.conda\envs\fraud_agent\Scripts\streamlit.exe"
-$Log = Join-Path $env:TEMP "jinglianzhixi-platform.log"
+$SupLog = Join-Path $env:TEMP "jinglianzhixi-platform.supervisor.log"
+$OutLog = Join-Path $env:TEMP "jinglianzhixi-platform.out.log"
+$ErrLog = Join-Path $env:TEMP "jinglianzhixi-platform.err.log"
 
 function Write-Log([string]$Message) {
     $line = "[{0}] {1}" -f (Get-Date -Format "yyyy-MM-dd HH:mm:ss"), $Message
-    Add-Content -Path $Log -Value $line -Encoding UTF8
+    Add-Content -Path $SupLog -Value $line -Encoding UTF8
     Write-Host $line
+}
+
+function Test-Listening([int]$TargetPort) {
+    $client = $null
+    try {
+        $client = New-Object System.Net.Sockets.TcpClient
+        $client.Connect("127.0.0.1", $TargetPort)
+        return $true
+    } catch {
+        return $false
+    } finally {
+        if ($client) { $client.Close() }
+    }
 }
 
 Write-Log "=== platform supervisor start ==="
 Write-Log "cwd=$ProjectRoot port=$Port"
-Write-Log "log=$Log"
 
 while ($true) {
     Write-Log "starting streamlit..."
-    & $Streamlit run app.py `
-        --server.port $Port `
-        --server.address 0.0.0.0 `
-        --server.headless true `
-        --server.runOnSave false *>> $Log
-    $code = $LASTEXITCODE
-    Write-Log "streamlit exited code=$code; restarting in 2s"
-    Start-Sleep -Seconds 2
+    # Start as a child process so we can detect both "process exited" and
+    # "process alive but socket no longer accepting connections".
+    $proc = Start-Process -FilePath $Streamlit `
+        -ArgumentList @(
+            "run", "app.py",
+            "--server.port", "$Port",
+            "--server.address", "0.0.0.0",
+            "--server.headless", "true",
+            "--server.runOnSave", "false"
+        ) `
+        -WorkingDirectory $ProjectRoot `
+        -WindowStyle Hidden `
+        -PassThru `
+        -RedirectStandardOutput $OutLog `
+        -RedirectStandardError $ErrLog
+
+    $unhealthy = 0
+    $lastCheck = Get-Date
+    while ($true) {
+        Start-Sleep -Seconds 10
+        $proc.Refresh()
+        if ($proc.HasExited) {
+            Write-Log "streamlit exited code=$($proc.ExitCode)"
+            break
+        }
+
+        # Give the server time to bind; after that require a real listening socket.
+        if (((Get-Date) - $lastCheck).TotalSeconds -ge 15) {
+            if (Test-Listening -TargetPort $Port) {
+                $unhealthy = 0
+            } else {
+                $unhealthy += 1
+                Write-Log "health: no listener on $Port ($unhealthy/3)"
+                if ($unhealthy -ge 3) {
+                    Write-Log "streamlit process is alive but socket is dead; killing tree"
+                    & taskkill /PID $proc.Id /T /F 2>&1 | Out-Null
+                    break
+                }
+            }
+        }
+    }
+
+    if (-not $proc.HasExited) {
+        & taskkill /PID $proc.Id /T /F 2>&1 | Out-Null
+    }
+    Write-Log "restarting in 3s"
+    Start-Sleep -Seconds 3
 }
