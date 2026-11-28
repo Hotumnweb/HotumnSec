@@ -55,7 +55,7 @@ PAGES = {
 
 
 def _default_page_index() -> int:
-    """支持 ?page=元智能体调度 直接打开指定页面（演示/截图方便）。"""
+    """支持 ?page=元智能体调度 直接打开指定页面（页面直达）。"""
     try:
         requested = st.query_params.get("page", "")
         if isinstance(requested, list):

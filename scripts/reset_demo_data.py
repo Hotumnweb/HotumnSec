@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
-"""清理演示缓存与运行痕迹。
+"""清理运行数据与运行痕迹。
 
-用途：比赛现场演示前恢复“干净环境”，由队员自己下发任务、生成报告、展示能力。
+用途：在开始新任务前恢复干净环境，由操作员导入本次任务数据、生成报告。
 
 清理内容：
 - reports/ 下的报告、证据 JSON、调度日志、临时日志；
 - runtime/tasks/ 下的任务队列与任务记录；
-- data/imports/ 下的上传流水（--all）；
+- data/imports/ 下的已导入流水（--all）；
 - 项目内所有 __pycache__ / *.pyc / .ipynb_checkpoints；
 - 可选：清空 Neo4j 图谱（--graph / --all）。
 
@@ -126,32 +126,31 @@ def clear_graph() -> bool:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="清理演示缓存与运行痕迹")
+    parser = argparse.ArgumentParser(description="清理运行数据与缓存")
     parser.add_argument("--graph", action="store_true", help="同时清空 Neo4j 图谱")
     parser.add_argument(
         "--all",
         action="store_true",
-        help="清空 Neo4j 图谱、报告、任务队列和 data/imports 上传流水（推荐现场重置）",
+        help="清空 Neo4j 图谱、报告、任务队列和 data/imports 导入流水（推荐）",
     )
     args = parser.parse_args()
 
     graph_ok = True
-    print("清理演示缓存……")
+    print("清理运行数据……")
     if args.graph or args.all:
         graph_ok = clear_graph()
     if args.graph and not args.all:
-        print("  [提示] --graph 只清图谱；要连上传流水一起清，请用 --all。")
+        print("  [提示] --graph 只清图谱；要连导入流水一起清，请用 --all。")
     removed_reports = clean_reports()
     print(f"  reports/：已清理 {removed_reports} 项")
     clean_runtime()
     print("  runtime/tasks/：已清空任务队列记录")
     if args.all:
         removed_imports = clean_imports()
-        print(f"  data/imports/：已清理 {removed_imports} 项（保留 data/synthetic_aml 和 sample_flow.csv）")
+        print(f"  data/imports/：已清理 {removed_imports} 项")
     removed_caches = clean_caches()
     print(f"  缓存目录/文件：已清理 {removed_caches} 项")
-    print("完成。外部脚本不会让已打开的 Streamlit 页面自动重跑；")
-    print("请回到平台点击“刷新状态”或按 F5，再从“元智能体调度”下发任务重新演示。")
+    print("完成。平台不会自动刷新；请回到平台点击“刷新状态”或按 F5。")
     return 0 if graph_ok else 1
 
 

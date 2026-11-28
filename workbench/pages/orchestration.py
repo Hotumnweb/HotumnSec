@@ -186,7 +186,7 @@ def render() -> None:
             )
         else:
             flow_file = ""
-            st.warning("data/ 下暂未发现可解析的流水 CSV，请用下方“导入 CSV”添加。")
+            st.info("当前没有已导入的流水数据，请先导入本次任务 CSV。")
 
         with st.expander("导入自定义 CSV", expanded=False):
             with st.form("flow_upload_form", clear_on_submit=True):

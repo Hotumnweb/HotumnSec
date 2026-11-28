@@ -59,8 +59,8 @@ def render() -> None:
     elif not labels_available:
         st.session_state.pop("metrics_result", None)
         st.info(
-            "当前图谱不是由合成 AML 数据集建成的，没有可用的离线标签。"
-            "如需评测精确率/召回率，请使用 data/synthetic_aml/transactions.csv 跑一次任务。"
+            "当前图谱没有可用的离线标签。"
+            "如需评测精确率/召回率，请使用带标签的测试数据重新建图。"
         )
     else:
         if st.button("重新计算检测指标（约 10 秒）", type="primary"):

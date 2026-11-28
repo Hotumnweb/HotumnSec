@@ -88,7 +88,7 @@ def render() -> None:
         st.code("MATCH (n:Account) RETURN count(n) AS accounts;", language="cypher")
         st.markdown("**② 图谱规模：转账边数**")
         st.code("MATCH ()-[r:TRANSFER]->() RETURN count(r) AS transfers;", language="cypher")
-        st.markdown("**③ 某个可疑账户的资金往来（示例，入账 + 出账）**")
+        st.markdown("**③ 当前可疑账户的资金往来（入账 + 出账）**")
         st.code(
             "MATCH p=(a:Account {id: 'ACC_01978'})-[r:TRANSFER]-(b:Account)\n"
             "RETURN p LIMIT 50;",

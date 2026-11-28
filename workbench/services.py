@@ -160,11 +160,11 @@ def inspect_flow_file(relative_path: str) -> dict:
 
 
 def scan_flow_files() -> list[dict]:
-    """动态扫描 data/ 下所有可解析的 CSV 流水文件。"""
-    if not DATA_DIR.exists():
+    """只扫描本次导入目录，避免把内置/历史数据暴露到平台。"""
+    if not IMPORTS_DIR.exists():
         return []
     items: list[dict] = []
-    for path in sorted(DATA_DIR.rglob("*.csv")):
+    for path in sorted(IMPORTS_DIR.glob("*.csv")):
         if not path.is_file() or path.name.startswith("."):
             continue
         try:
@@ -172,8 +172,6 @@ def scan_flow_files() -> list[dict]:
         except Exception:  # noqa: BLE001 - 扫描阶段跳过非流水 CSV
             continue
         items.append(info)
-    # 上传目录排在最后，其余按路径排序，便于操作员先看到内置数据
-    items.sort(key=lambda item: (item["path"].startswith("data/imports/"), item["path"]))
     return items
 
 

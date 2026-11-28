@@ -1,8 +1,10 @@
 # 警链智析 · 35 分钟赛场演示大纲与逐字稿
 
 > 版本：`4a8cd3b` 恢复版  
-> 主数据：`data/prepared/ibm-hi-small_flow.csv`（44,769 条）  
+> 主数据：`data/imports/ibm-hi-small_flow.csv`（从 `data/prepared` 复制，44,769 条）  
 > 目标：35 分钟内完成“连接设备 → 自检 → 讲解 → 数据 → 任务 → 证据 → 可靠性 → 总结”
+
+> 平台只扫描 `data/imports/`。清理后数据源为空；赛前 0–3 分钟把本次要用的文件复制到 `data/imports/`，平台才会显示，不会提前露出历史数据。
 
 > 说明：B 的“运行观测台”是计划新增平台；赛前若还没完成，B 用 **Node2 终端 + 平台“节点与工具”页 + 任务队列日志** 替代，讲解内容不变。D 的清洗质量报告来自 `data/prepared` 元数据和终端统计，不额外做一套前端。
 
@@ -55,7 +57,7 @@ A 主控：PPT + 计时 + 交棒
 
 - A 打开主讲笔记本，接投影，打开计时器和 PPT；
 - B 打开 Node2 笔记本，确认 Ollama、运行观测台；
-- C 打开 Node1 笔记本，确认平台页面；
+- C 打开 Node1 笔记本，确认平台页面；确认 `data/imports/ibm-hi-small_flow.csv` 已就位；
 - D 打开 Node3 笔记本，确认 Neo4j Browser；同时在内网打开 Node1 平台的证据半场页面，作为兜底再切本机 Neo4j Browser。
 
 **A：**
@@ -126,7 +128,7 @@ A 主控：PPT + 计时 + 交棒
 **C：**
 
 > 我这边打开主平台的“元智能体调度”。  
-> 流水数据源选择 `data/prepared/ibm-hi-small_flow.csv`，44,769 条。  
+> 流水数据源选择 `data/imports/ibm-hi-small_flow.csv`，44,769 条。  
 > 点击“加载目标数据”。  
 > 页面显示：44,769 条，通用中文流水。
 
@@ -308,10 +310,16 @@ D 立刻说：
 
 > “主数据文件异常，我们切备用合成数据，流程完全一样。”
 
-C 改选：
+C 先复制到导入目录：
+
+```powershell
+Copy-Item data\synthetic_aml\transactions.csv data\imports\synthetic_aml.csv -Force
+```
+
+然后在平台改选：
 
 ```text
-data/synthetic_aml/transactions.csv
+data/imports/synthetic_aml.csv
 ```
 
 预期：42,175 条、3,492 个账户、93 个可疑账户、约 44 秒。
@@ -351,4 +359,5 @@ C 按 F5，或点“刷新状态”。
 - [ ] 全程只有当前负责人操作鼠标
 - [ ] 任何一页卡住不超过 10 秒
 - [ ] HI-Small 主数据跑通
-- [ ] synthetic 备用数据路径记住
+- [ ] `data/imports/ibm-hi-small_flow.csv` 已就位
+- [ ] synthetic 备用数据可复制到 `data/imports/`

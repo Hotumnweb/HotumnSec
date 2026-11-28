@@ -1,9 +1,11 @@
 # 警链智析 · 赛场演示完整步骤
 
-> 主数据：`data/prepared/ibm-hi-small_flow.csv`（IBM HI-Small 抽样，44,769 条）  
-> 备用数据：`data/synthetic_aml/transactions.csv`（42,175 条）  
+> 主数据：`data/imports/ibm-hi-small_flow.csv`（由 `data/prepared/ibm-hi-small_flow.csv` 复制，44,769 条）  
+> 备用数据：`data/imports/synthetic_aml.csv`（由 `data/synthetic_aml/transactions.csv` 复制，42,175 条）  
 > 适用版本：`4a8cd3b` 恢复版  
 > 版本日期：2026-11-26
+
+> 平台现在**只扫描 `data/imports/`**。清理后平台数据源为空；赛前把本次任务要用的数据复制到 `data/imports/`，平台才会显示。这样不会提前暴露历史数据或演示数据。
 
 ---
 
@@ -86,7 +88,7 @@ python -c "import pandas as pd; p='data/prepared/ibm-hi-small_flow.csv'; print(l
 44769
 ```
 
-如果文件不存在，直接使用备用数据：
+如果文件不存在，备用源数据是：
 
 ```text
 data/synthetic_aml/transactions.csv
@@ -119,7 +121,7 @@ python scripts/reset_demo_data.py --all
 - `runtime/tasks/`；
 - `data/imports/` 上传文件。
 
-**不会删除** `data/prepared/` 和 `data/synthetic_aml/`，所以主数据还在。
+**不会删除** `data/prepared/` 和 `data/synthetic_aml/`，但平台不会显示它们；清理后需要把本次任务要用的文件复制到 `data/imports/`。
 
 ### 5. 启动平台
 
@@ -133,7 +135,24 @@ streamlit run app.py --server.port 8501 --server.address 0.0.0.0
 http://127.0.0.1:8501
 ```
 
-### 6. 确认页面状态
+### 6. 把本次数据放进导入目录
+
+平台只扫描 `data/imports/`。清理后该目录为空，所以赛前执行：
+
+```powershell
+New-Item -ItemType Directory -Force data\imports | Out-Null
+Copy-Item data\prepared\ibm-hi-small_flow.csv data\imports\ibm-hi-small_flow.csv -Force
+```
+
+备用数据同样处理：
+
+```powershell
+Copy-Item data\synthetic_aml\transactions.csv data\imports\synthetic_aml.csv -Force
+```
+
+确认平台只显示该目录中的一个文件；不要把无关历史数据放进 `data/imports/`。
+
+### 7. 确认页面状态
 
 打开“节点与工具”：
 
@@ -161,7 +180,7 @@ http://127.0.0.1:8501
 1. 在“流水数据源”下拉框选择：
 
 ```text
-data/prepared/ibm-hi-small_flow.csv · 44,769 条
+data/imports/ibm-hi-small_flow.csv · 44,769 条
 ```
 
 2. 点击 **“加载目标数据”**。
@@ -174,7 +193,7 @@ data/prepared/ibm-hi-small_flow.csv · 44,769 条
 
 主讲说：
 
-> “这是一组外部 IBM AML 公开数据抽样，不是平台内置的演示数据。平台能直接读取，说明它不是只能跑固定样例。”
+> “这是本次任务导入的外部 IBM AML 公开数据，平台只读取导入目录，不预置数据。”
 
 ### 第 2 步：输入任务（20 秒）
 
@@ -365,10 +384,16 @@ transfers
 
 ### 情况 1：主数据文件不存在或加载失败
 
-立刻切换备用数据：
+立刻把备用数据放进导入目录：
+
+```powershell
+Copy-Item data\synthetic_aml\transactions.csv data\imports\synthetic_aml.csv -Force
+```
+
+然后在平台“流水数据源”选择：
 
 ```text
-data/synthetic_aml/transactions.csv
+data/imports/synthetic_aml.csv
 ```
 
 预期：
@@ -475,7 +500,7 @@ reports/xxxx_evidence.json
 
 ## 九、台上绝对不要做的事
 
-1. 不要选 `data/new/one/HI-Small_Trans.csv` 原始文件——当前恢复版解析器不支持 IBM 原始 11 列格式；请用 `data/prepared/ibm-hi-small_flow.csv`；
+1. 不要选 `data/new/one/HI-Small_Trans.csv` 原始文件——当前恢复版解析器不支持 IBM 原始 11 列格式；请用 `data/imports/ibm-hi-small_flow.csv`；
 2. 不要现场跑 508 万条 HI-Small 全量；
 3. 不要在主数据运行中切到备用数据；
 4. 不要在任务执行时点“清空任务记录”；
@@ -486,7 +511,7 @@ reports/xxxx_evidence.json
 
 ## 十、如果要回答“指标是多少”
 
-使用备用数据 `data/synthetic_aml/transactions.csv` 的离线结果回答：
+使用备用数据 `data/imports/synthetic_aml.csv` 的离线结果回答：
 
 | 指标 | 数值 |
 |---|---:|
@@ -505,6 +530,7 @@ reports/xxxx_evidence.json
 - [ ] Node2 `11434` 可达，模型 `qwen3.5-9b-tools:q4km`
 - [ ] Neo4j 可连接
 - [ ] 主数据 `data/prepared/ibm-hi-small_flow.csv` 存在
+- [ ] 演示数据已复制到 `data/imports/ibm-hi-small_flow.csv`
 - [ ] 平台已启动，页面可打开
 - [ ] 图谱已清空
 - [ ] 任务队列为空
