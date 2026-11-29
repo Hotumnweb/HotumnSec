@@ -41,7 +41,7 @@ while ($true) {
         -ArgumentList @(
             "run", "app.py",
             "--server.port", "$Port",
-            "--server.address", "0.0.0.0",
+            "--server.address", "127.0.0.1",
             "--server.headless", "true",
             "--server.runOnSave", "false"
         ) `
