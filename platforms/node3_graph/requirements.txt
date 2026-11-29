@@ -1,0 +1,7 @@
+# Node3 图分析平台（端口 8503）依赖
+# 安装：pip install -r platforms/node3_graph/requirements.txt
+streamlit>=1.36
+neo4j>=5.20
+pandas>=2.0
+plotly>=5.18
+python-dotenv>=1.0

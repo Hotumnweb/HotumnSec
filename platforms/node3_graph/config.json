@@ -1,0 +1,10 @@
+{
+  "neo4j_uri": "bolt://127.0.0.1:7687",
+  "neo4j_user": "neo4j",
+  "neo4j_password": "fraud2026",
+  "neo4j_database": "",
+  "node1_share": "",
+  "table_rows": 200,
+  "query_timeout_s": 60,
+  "share_timeout_note": true
+}

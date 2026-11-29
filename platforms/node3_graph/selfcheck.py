@@ -1,0 +1,184 @@
+# -*- coding: utf-8 -*-
+"""Node3 图分析平台自检脚本（只读，可选导出）。
+
+用法：
+    python selfcheck.py              # 只做只读检查（不写任何文件）
+    python selfcheck.py --export     # 额外验证 ⑥ 导出（只写本平台 exports/）
+
+检查项：
+1. 配置加载、Neo4j 连接；
+2. ① 图谱规模；②①②③④ 四个规则查询在空图谱/有数据时都不抛异常；
+3. ⑤ 可疑账户与资金往来（有可疑账户时）；
+4. 只读守卫：写关键字必须被拒绝；
+5. 可选：⑥ 导出文件清单。
+
+自检脚本本身不写 Neo4j，也不修改 Node1 / Node2。
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+PLATFORM_DIR = Path(__file__).resolve().parent
+if str(PLATFORM_DIR) not in sys.path:
+    sys.path.insert(0, str(PLATFORM_DIR))
+
+import config as platform_config  # noqa: E402
+import export_service  # noqa: E402
+import graph_service  # noqa: E402
+from neo4j_client import GraphClient, QueryError, assert_readonly  # noqa: E402
+
+RESULTS: list[tuple[str, bool, str]] = []
+
+
+def check(name: str, fn) -> None:
+    try:
+        ok, detail = fn()
+    except Exception as exc:  # noqa: BLE001 - 自检要打印所有失败
+        RESULTS.append((name, False, f"{type(exc).__name__}: {exc}"))
+        print(f"[FAIL] {name}: {type(exc).__name__}: {exc}")
+        return
+    RESULTS.append((name, ok, detail))
+    print(f"[{'PASS' if ok else 'FAIL'}] {name}: {detail}")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Node3 图分析平台自检")
+    parser.add_argument("--export", action="store_true", help="额外验证 ⑥ 导出")
+    args = parser.parse_args()
+
+    cfg, note, sources = platform_config.load_with_note()
+    print(f"配置来源：{'、'.join(sources)}；提示：{note or '无'}")
+    print(f"Neo4j：{cfg['neo4j_uri']}（用户 {cfg['neo4j_user']}，密码已隐藏）")
+
+    client = GraphClient(
+        cfg["neo4j_uri"],
+        cfg["neo4j_user"],
+        cfg["neo4j_password"],
+        cfg["neo4j_database"],
+        cfg["query_timeout_s"],
+    )
+    try:
+        check("Neo4j 连接", lambda: (client.verify()["online"], client.verify()["error"] or "在线"))
+
+        summary: dict = {}
+
+        def _summary():
+            nonlocal summary
+            summary = graph_service.graph_summary(client)
+            return True, f"账户 {summary['accounts']} / 转账 {summary['transfers']} / {summary['query_ms']} ms"
+
+        check("① 图谱规模", _summary)
+
+        def _fan_in():
+            df = graph_service.find_fan_in(client)
+            return True, f"{len(df)} 行，列 {list(df.columns)}"
+
+        check("② 多层归集", _fan_in)
+
+        def _rings():
+            df = graph_service.find_circular_loops(client)
+            return True, f"{len(df)} 行，列 {list(df.columns)}"
+
+        check("③ 环形转账", _rings)
+
+        def _fast_io():
+            df = graph_service.find_fast_in_fast_out(client)
+            return True, f"{len(df)} 行，列 {list(df.columns)}"
+
+        check("④ 快进快出", _fast_io)
+
+        fan_in = graph_service.find_fan_in(client)
+        rings = graph_service.find_circular_loops(client)
+        fast_io = graph_service.find_fast_in_fast_out(client)
+
+        def _suspects():
+            df = graph_service.suspect_accounts(client, fan_in, rings, fast_io)
+            return True, f"{len(df)} 个可疑账户"
+
+        check("⑤ 可疑账户列表", _suspects)
+
+        suspects = graph_service.suspect_accounts(client, fan_in, rings, fast_io)
+        if suspects.empty:
+            print("[SKIP] ⑤ 资金往来：当前图谱没有可疑账户，跳过逐账户查询")
+        else:
+            first = str(suspects.iloc[0]["account"])
+
+            def _flows():
+                flows = graph_service.account_flows(client, first)
+                return True, (
+                    f"{first} 入账 {len(flows['inbound'])} / 出账 {len(flows['outbound'])} / "
+                    f"边 {len(flows['edges'])}"
+                )
+
+            check("⑤ 账户资金往来", _flows)
+
+        # 只读守卫
+        def _reject_create():
+            try:
+                assert_readonly("CREATE (n:Account {id: 'x'}) RETURN n")
+            except QueryError as exc:
+                return True, f"已拒绝：{str(exc)[:60]}"
+            return False, "写语句没有被拒绝"
+
+        def _reject_merge():
+            try:
+                assert_readonly("MERGE (a:Account {id: 'x'}) RETURN a")
+            except QueryError:
+                return True, "已拒绝 MERGE"
+            return False, "MERGE 没有被拒绝"
+
+        def _reject_multi():
+            try:
+                assert_readonly("MATCH (n:Account) RETURN n; CREATE (m:Account) RETURN m")
+            except QueryError:
+                return True, "已拒绝多语句"
+            return False, "多语句没有被拒绝"
+
+        def _allow_match():
+            try:
+                assert_readonly("MATCH (n:Account) RETURN n.id AS id LIMIT 5")
+            except QueryError as exc:
+                return False, str(exc)
+            return True, "只读 MATCH 通过"
+
+        check("只读守卫：拒绝 CREATE", _reject_create)
+        check("只读守卫：拒绝 MERGE", _reject_merge)
+        check("只读守卫：拒绝多语句", _reject_multi)
+        check("只读守卫：放行 MATCH", _allow_match)
+
+        # 只读事务验证：即使绕过关键字守卫，数据库层应拒绝写事务
+        def _db_readonly():
+            try:
+                session = client._get_driver().session(default_access_mode="READ")
+                with session:
+                    session.run("MERGE (a:Account {id: 'SELFCHECK_WRITE_PROBE'}) RETURN a").consume()
+            except Exception as exc:  # noqa: BLE001
+                return True, f"数据库层拒绝写事务：{type(exc).__name__}"
+            return False, "数据库层允许了写事务（不应发生）"
+
+        check("只读事务（数据库层）", _db_readonly)
+
+        if args.export:
+            def _export():
+                payload = export_service.export_bundle(client, cfg)
+                names = ", ".join(item["name"] for item in payload["files"])
+                return not payload["errors"], f"{len(payload['files'])} 个文件：{names}"
+
+            check("⑥ 导出证据", _export)
+    finally:
+        client.close()
+
+    failed = [name for name, ok, _detail in RESULTS if not ok]
+    print()
+    if failed:
+        print(f"自检失败 {len(failed)} 项：{'、'.join(failed)}")
+        return 1
+    print(f"自检全部通过（{len(RESULTS)} 项）")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

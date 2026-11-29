@@ -1,0 +1,28 @@
+[theme]
+base = "dark"
+primaryColor = "#38bdf8"
+backgroundColor = "#070b14"
+secondaryBackgroundColor = "#0f172a"
+textColor = "#e2e8f0"
+borderColor = "#233047"
+linkColor = "#38bdf8"
+codeBackgroundColor = "#0b1220"
+codeTextColor = "#cbd5e1"
+baseRadius = "10px"
+buttonRadius = "10px"
+showWidgetBorder = true
+paddingTop = "1.1rem"
+paddingBottom = "2.5rem"
+dataframeBorderColor = "#233047"
+dataframeHeaderBackgroundColor = "#0f172a"
+dataframeHeaderTextColor = "#e2e8f0"
+
+[server]
+# 默认监听 8503；启动命令里再显式传 --server.port 8503 也可以
+port = 8503
+address = "0.0.0.0"
+headless = true
+runOnSave = false
+
+[browser]
+gatherUsageStats = false
