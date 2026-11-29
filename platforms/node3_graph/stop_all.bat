@@ -2,7 +2,7 @@
 chcp 65001 >nul
 setlocal
 title Node3 图分析平台 停止
-echo 停止 Node3 平台工具（8503 -> 7687）...
+echo 停止 Node3 平台工具（8503 → 7687）...
 echo.
 
 REM 先停平台（8503），再停 Neo4j（7687）
