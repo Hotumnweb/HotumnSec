@@ -16,6 +16,27 @@
 
 ---
 
+## 0. 赛前清理（推荐先做一次）
+
+平台停止后，双击 `clean_data.bat`，或执行：
+
+```bat
+cd /d D:\jlzx_node2\repo\platforms\node2_compute
+clean_data.bat
+```
+
+输入 `Y` 确认；无提示模式（适合写进演示流程）：
+
+```bat
+clean_data.bat /y
+```
+
+它会删除 `artifacts/` 下的报告、上传证据、操作日志、截图和日志，以及 `__pycache__`，
+保留 `config.json` 和代码；**不会修改 Node1 共享（Node2 只读）**。
+如果 8502 还在监听，脚本会提示先按 `Ctrl+C` 停止平台。
+
+---
+
 ## 1. 启动
 
 ### 方式 A：双击 / CMD（推荐，赛场最省事）
@@ -52,6 +73,9 @@ python -m streamlit run app.py --server.port 8502 --server.address 0.0.0.0 --ser
 
 打开 <http://127.0.0.1:8502>；局域网地址为 `http://192.168.0.200:8502`。
 
+> 启动日志里的 `External URL`（如 `http://116.176.x.x:8502`）是 Streamlit 探测到的公网出口 IP，
+> 需要路由器端口映射才可达，赛场演示**忽略即可**；不要为此开放公网端口。
+
 ---
 
 ## 2. 目录结构
@@ -62,6 +86,7 @@ platforms/node2_compute/
 ├── config.json             # 本平台算力配置（唯一可写的配置文件）
 ├── .streamlit/config.toml  # 本平台自己的深色主题与 8502 端口默认值
 ├── start_platform.bat      # CMD 一键启动（双击即可）
+├── clean_data.bat          # 赛前清理运行数据（报告/日志/上传/截图）
 ├── run_platform.ps1        # PowerShell 启动脚本（异常后可直接重跑）
 ├── views/                  # 页面（目录名不能叫 pages，否则被 Streamlit 当多页应用）
 │   ├── overview_page.py    # 算力总览
