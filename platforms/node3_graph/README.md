@@ -1,6 +1,6 @@
 # Node3 · 图分析平台（graph platform）
 
-> 独立平台，端口 **8503**，只读本机 Neo4j（默认 `bolt://127.0.0.1:7687`）。
+> 独立平台，端口 **8503**，只读本机 Neo4j（本机 `bolt://127.0.0.1:7687`；对 Node1/Node2 开放 `bolt://192.168.0.198:7687`）。
 > 操作员不用记 Cypher：点六个按钮就能看图谱规模、多层归集、环形链、快进快出、账户逐笔往来、导出证据。
 
 ## 启动
@@ -19,6 +19,16 @@ streamlit run app.py --server.port 8503 --server.address 0.0.0.0
 ```powershell
 pip install -r platforms\node3_graph\requirements.txt
 ```
+
+## 正式数据来源（Node1 任务写入）
+
+正式图谱的数据来源 **只有一个**：Node1 主平台跑真实任务，通过 `bolt://192.168.0.198:7687`
+把交易写入本机 Neo4j；本平台只读查询，**不会自动写入任何测试/演示数据**。
+
+- 合规口径：本平台代码中没有任何写 Cypher；`selfcheck.py` 也不会写库；
+- 开发期用于验证六个查询的临时 8 节点图已全部删除，正式库当前 `0 账户 / 0 转账`，
+  等 Node1 跑完任务后点“刷新连接与图谱状态”即可查到真实图谱；
+- 期望量级（以 Node1 任务为准）：约 3,492 账户 / 42,175 转账。
 
 ## 六个预设功能
 
@@ -74,6 +84,69 @@ $env:NODE1_SHARE="\\192.168.0.199\JingLianShare"
 > 安全提醒：`config.json` 里的密码是本机演示库的口令，团队仓库已有相同口令的部署文档；
 > 正式环境请改成环境变量注入，不要提交真实口令。
 
+## LAN 接入（Node1 → Node3）
+
+Node1 要把真实图谱写进 Node3，需要三层都通：**Neo4j 监听 LAN → 防火墙放行 → Node1 侧改 URI**。
+
+### 1. Neo4j 监听 LAN（已在本机完成）
+
+`E:\neo4j\neo4j-community-5.26.33\conf\neo4j.conf`（改前已备份为 `neo4j.conf.bak_lan_*`）：
+
+```ini
+server.default_listen_address=0.0.0.0
+server.bolt.listen_address=:7687
+server.http.listen_address=:7474
+```
+
+改完重启 Neo4j，启动日志应出现：
+
+```text
+Bolt enabled on 0.0.0.0:7687.
+HTTP enabled on 0.0.0.0:7474.
+```
+
+本机自测（在 Node3 上）：`Test-NetConnection 192.168.0.198 -Port 7687` / `-Port 7474` 均返回 `True`，
+`bolt://192.168.0.198:7687` 用 `neo4j/fraud2026` 可连接查询。
+
+### 2. 防火墙只放行 Node1/Node2（已添加，管理员权限）
+
+```powershell
+New-NetFirewallRule -DisplayName "Neo4j Bolt from Node1/Node2" `
+  -Direction Inbound -Protocol TCP -LocalPort 7687 `
+  -RemoteAddress 192.168.0.199,192.168.0.200 -Action Allow
+
+New-NetFirewallRule -DisplayName "Neo4j HTTP from Node1/Node2" `
+  -Direction Inbound -Protocol TCP -LocalPort 7474 `
+  -RemoteAddress 192.168.0.199,192.168.0.200 -Action Allow
+```
+
+本机三个防火墙配置当前都是 `OFF`（内网本来可访问），规则已建好，等以后开启防火墙时生效，
+且只允许 Node1/Node2 访问 7687/7474；未对公网暴露。
+
+### 3. Node1 侧切换图数据库（由 Node1 执行，Node3 不改 Node1）
+
+```ini
+# Node1 .env
+NEO4J_URI=bolt://192.168.0.198:7687
+```
+
+Node1 重启主平台后跑一条真实任务，即把图谱写入 Node3；Node3 点“刷新连接与图谱状态”即可验收。
+
+### 4. Node1 共享目录（任务号 / 证据对照）
+
+在 Node3 建立只读 SMB 会话（凭据存 Windows 凭据管理器，`/persistent:yes`）：
+
+```powershell
+cmdkey /add:192.168.0.199 /user:192.168.0.199\jlzx_reader /pass:<password>
+net use \\192.168.0.199\JingLianShare /persistent:yes
+Test-Path \\192.168.0.199\JingLianShare\runtime\tasks   # True
+Test-Path \\192.168.0.199\JingLianShare\reports         # True
+```
+
+平台读取 `runtime/tasks/*.json` 与 `reports/*_evidence.json`，页面底部显示最新任务号与强/弱证据数量。
+
+> 密码不写入仓库、不显示在页面正文；仓库里只有占位符 `<password>`。
+
 ## 导出内容
 
 ```
@@ -91,7 +164,7 @@ CSV 用 `utf-8-sig` 编码，Excel 直接双击打开不乱码。
 
 配置 `node1_share` 或 `NODE1_SHARE` 后，页面底部会显示 Node1 最新任务号与 evidence 的强/弱证据数量，
 用于和图查询结果对照。共享目录不可用（UNC 不可达、未映射只读账号）时只提示“未连接”，
-**不影响图查询与导出**；共享检查带 6 秒超时，不会把页面卡住。
+**不影响图查询与导出**；共享检查带 4 秒超时，不会把页面卡住。
 
 ## 自检
 
@@ -123,8 +196,24 @@ python selfcheck.py --export  # 额外验证 ⑥ 导出（只写本平台 export
 | 页面级交互 | Streamlit AppTest 依次点击六个按钮、检查表格内容与 CSV 下载、高级查询写拦截，10/10 通过 |
 | 清理 | 临时图 8 个节点全部删除，清理后账户 0 / 转账 0，`db.labels()` 为空 |
 
-说明：正式图谱当前为空（Node1 尚未在本机导入数据），以上 ①~⑥ 的数值来自临时构造的 8 节点测试图，
-测试后已清理，没有污染正式图谱；等 Node1 跑完任务后点“刷新连接与图谱状态”即可直接查真实数据。
+说明：以上 ①~⑥ 的数值来自临时构造的 8 节点测试图（仅开发自测用，已清理）；正式图谱由 Node1 任务写入，
+当前 Node1 尚未写入本机库，所以正式图谱仍是 0/0；Node1 跑完任务后点“刷新连接与图谱状态”即可查真实数据。
+
+补充：LAN 接入环境验证（2026-11-29 15:3x，Node3 本机实测）
+
+| 项目 | 结果 |
+| --- | --- |
+| Neo4j 监听 | 日志 `Bolt enabled on 0.0.0.0:7687.` / `HTTP enabled on 0.0.0.0:7474.`，`netstat` 为 `::`（全接口双栈） |
+| 本机 LAN IP 可达 | `Test-NetConnection 192.168.0.198 -Port 7687` = `True`，`-Port 7474` = `True` |
+| LAN bolt 查询 | `bolt://192.168.0.198:7687` 用 `neo4j/fraud2026` 连接并 `count(Account)` 成功 |
+| 防火墙规则 | 已建 `Neo4j Bolt/HTTP from Node1/Node2`（仅 192.168.0.199、192.168.0.200，端口 7687/7474）；三个防火墙 profile 当前为 `OFF` |
+| Node1 共享 | `net use` 成功；`Test-Path ...\runtime\tasks` = `True`、`...\reports` = `True` |
+| 最新任务号 | `T20261128_210326_0ef9`（completed，2026-11-28 21:04:21） |
+| 证据统计 | `20261128_210337_evidence.json`：强 61 / 辅 37（归集 10、环形 12、快进快出 37） |
+| 真实图谱 | 0 账户 / 0 转账（等 Node1 切换 `NEO4J_URI` 后跑真实任务写入） |
+
+说明：Node1 侧 `Test-NetConnection 192.168.0.198 -Port 7687/7474` 需在 Node1 上执行；本表只能给出
+Node3 本机对 LAN IP 的连通性证明。Node1 尚未切换 URI，因此真实图谱暂未接入，六个按钮仍查空图谱。
 
 ## 与 Node1 / Node2 的关系
 
