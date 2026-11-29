@@ -1,7 +1,11 @@
 # -*- coding: utf-8 -*-
-"""Demo preparation: wipe all graph data in Neo4j and clean generated exports.
+"""Demo preparation: wipe graph data in Neo4j and clean generated exports.
 
-This script is an ADMIN maintenance tool, not part of the read-only platform.
+This script only CLEANS. It never starts anything and never opens a window.
+- If Neo4j is reachable: delete all nodes/relationships.
+- If Neo4j is not running: skip the graph clean (warning only) and still clean exports/.
+
+This is an ADMIN maintenance tool, not part of the read-only platform.
 The web app itself never writes to Neo4j; only this clean script does.
 
 Usage (normally called by clean.cmd):
@@ -21,10 +25,10 @@ if str(PLATFORM_DIR) not in sys.path:
 import config as platform_config  # noqa: E402
 
 BATCH = 5000
-keep_exports = {".gitignore"}
+KEEP_EXPORTS = {".gitignore"}
 
 
-def clean_graph() -> int:
+def clean_graph() -> None:
     from neo4j import GraphDatabase
 
     cfg, _note, _sources = platform_config.load_with_note()
@@ -33,16 +37,26 @@ def clean_graph() -> int:
     password = cfg["neo4j_password"]
     print(f"  Neo4j       : {uri} (user: {user})")
 
-    driver = GraphDatabase.driver(uri, auth=(user, password), connection_timeout=10)
+    driver = GraphDatabase.driver(uri, auth=(user, password), connection_timeout=5)
     try:
-        driver.verify_connectivity()
+        try:
+            driver.verify_connectivity()
+        except Exception as exc:  # noqa: BLE001 - Neo4j down is not an error here
+            print(f"  [SKIP] Neo4j is not reachable ({type(exc).__name__}).")
+            print("         Graph was NOT cleaned. Start it with run.cmd first if needed.")
+            return
+
         with driver.session() as session:
             before_nodes = session.run("MATCH (n) RETURN count(n) AS c").single()["c"]
             before_rels = session.run("MATCH ()-[r]->() RETURN count(r) AS c").single()["c"]
             print(f"  Before      : {before_nodes} nodes / {before_rels} relationships")
 
             def _batch(tx):
-                return tx.run(f"MATCH (n) WITH n LIMIT {BATCH} DETACH DELETE n").consume().counters.nodes_deleted
+                return (
+                    tx.run(f"MATCH (n) WITH n LIMIT {BATCH} DETACH DELETE n")
+                    .consume()
+                    .counters.nodes_deleted
+                )
 
             deleted = 0
             while True:
@@ -55,11 +69,8 @@ def clean_graph() -> int:
             after_nodes = session.run("MATCH (n) RETURN count(n) AS c").single()["c"]
             after_rels = session.run("MATCH ()-[r]->() RETURN count(r) AS c").single()["c"]
             print(f"  After       : {after_nodes} nodes / {after_rels} relationships")
-
             if after_nodes or after_rels:
                 print("  [WARN] Graph is not empty after clean.")
-                return 1
-            return 0
     finally:
         driver.close()
 
@@ -71,7 +82,7 @@ def clean_exports() -> int:
         return 0
     removed = 0
     for item in list(export_dir.iterdir()):
-        if item.name in keep_exports:
+        if item.name in KEEP_EXPORTS:
             continue
         try:
             if item.is_dir():
@@ -88,13 +99,10 @@ def clean_exports() -> int:
 def main() -> int:
     print("Node3 clean data")
     print("----------------")
-    exit_code = clean_graph()
-    exit_code |= clean_exports()
+    clean_graph()
+    exit_code = clean_exports()
     print()
-    if exit_code == 0:
-        print("OK: graph is empty, exports/ is clean.")
-    else:
-        print("FAILED: see warnings above.")
+    print("OK: clean finished." if exit_code == 0 else "FAILED: see warnings above.")
     return exit_code
 
 

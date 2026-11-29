@@ -16,7 +16,7 @@ clean.cmd
 
 - 需要输入 `y` 确认；`clean.cmd /y` 免确认（脚本化演示用）；
 - 清理范围：Neo4j 图谱全部节点/关系 + `exports/` 生成文件；保留代码、配置、凭据、Neo4j 安装；
-- Neo4j 没启动时脚本会自动拉起它。
+- 只清理，不起任何服务：Neo4j 没启动时跳过图谱清理（会提示），只清理 `exports/`。
 
 **启动**：打开 cmd，进入平台目录，输入 `run.cmd`：
 
@@ -51,15 +51,16 @@ Ready. Open the pages manually in your browser:
   Platform : http://127.0.0.1:8503
   Neo4j UI : http://127.0.0.1:7474
 Keep the Neo4j and Platform windows open.
+To stop: press Ctrl+C in the Neo4j window and the Platform window.
 ```
 
-**停止**（同一个目录）：
+**停止**：直接按 Ctrl+C 停止，不需要额外脚本：
 
-```bat
-stop.cmd
-```
+- Neo4j 窗口（标题 `Neo4j 7687`）按一次 `Ctrl+C`，看到 `Stopped.` 后关掉窗口；
+- 平台窗口（标题 `Node3 Platform 8503`）按 `Ctrl+C`；
+- `Neo4j Browser 7474` 窗口最小化着，直接关掉或同样 `Ctrl+C`。
 
-一次停掉 8503 / 7474 / 7475 / 7687 四个端口对应的服务。
+全部停止后 8503 / 7474 / 7475 / 7687 四个端口都会释放。
 
 端口约定：
 

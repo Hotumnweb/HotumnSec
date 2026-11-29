@@ -69,6 +69,7 @@ echo     Platform : %PLATFORM_URL%
 echo     Neo4j UI : %NEO4J_URL%
 echo.
 echo   Keep the Neo4j and Platform windows open.
+echo   To stop: press Ctrl+C in the Neo4j window and the Platform window.
 echo.
 exit /b 0
 
