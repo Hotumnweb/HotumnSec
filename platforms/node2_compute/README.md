@@ -18,17 +18,36 @@
 
 ## 1. 启动
 
-```powershell
-conda activate fraud_agent
-cd /d <仓库目录>\platforms\node2_compute
-streamlit run app.py --server.port 8502 --server.address 0.0.0.0
+### 方式 A：双击 / CMD（推荐，赛场最省事）
+
+直接双击本目录下的 `start_platform.bat`，或在 CMD 里执行：
+
+```bat
+cd /d D:\jlzx_node2\repo\platforms\node2_compute
+start_platform.bat
 ```
 
-或使用随附脚本（异常后重新拉起同一套命令）：
+脚本会检查 `python` 和 `streamlit`、提示 Node1 共享是否可达、启动 8502，并在窗口里保留运行日志。
+**窗口不要关**；按 `Ctrl+C` 停止。
+
+### 方式 B：PowerShell
 
 ```powershell
-.\run_platform.ps1                                     # config.json / NODE1_SHARE / 默认 UNC
-.\run_platform.ps1 -Node1Share '\\192.168.0.199\JingLianShare'
+cd D:\jlzx_node2\repo\platforms\node2_compute
+.\run_platform.ps1
+```
+
+如果 `.\run_platform.ps1` 被记事本打开（`.ps1` 文件关联被改过），改用：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\run_platform.ps1
+```
+
+### 方式 C：直接命令
+
+```powershell
+cd D:\jlzx_node2\repo\platforms\node2_compute
+python -m streamlit run app.py --server.port 8502 --server.address 0.0.0.0 --server.headless true
 ```
 
 打开 <http://127.0.0.1:8502>；局域网地址为 `http://192.168.0.200:8502`。
@@ -42,7 +61,8 @@ platforms/node2_compute/
 ├── app.py                  # 入口：侧边栏导航 + 顶部状态条
 ├── config.json             # 本平台算力配置（唯一可写的配置文件）
 ├── .streamlit/config.toml  # 本平台自己的深色主题与 8502 端口默认值
-├── run_platform.ps1        # 启动脚本（异常后可直接重跑）
+├── start_platform.bat      # CMD 一键启动（双击即可）
+├── run_platform.ps1        # PowerShell 启动脚本（异常后可直接重跑）
 ├── views/                  # 页面（目录名不能叫 pages，否则被 Streamlit 当多页应用）
 │   ├── overview_page.py    # 算力总览
 │   ├── config_page.py      # 算力配置 / 测试连接 / 预热
