@@ -68,6 +68,14 @@ echo   Ready. Open the pages manually in your browser:
 echo     Platform : %PLATFORM_URL%
 echo     Neo4j UI : %NEO4J_URL%
 echo.
+echo   Neo4j Browser login:
+echo     Protocol : bolt://
+echo     URL      : 127.0.0.1:7687
+echo     User     : neo4j
+echo     Password : see platforms\node3_graph\config.json
+echo   Shortcut that prefills the form:
+echo     %NEO4J_URL%/?connectURL=bolt://127.0.0.1:7687
+echo.
 echo   Keep the Neo4j and Platform windows open.
 echo   To stop: press Ctrl+C in the Neo4j window and the Platform window.
 echo.

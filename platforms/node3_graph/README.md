@@ -62,6 +62,23 @@ To stop: press Ctrl+C in the Neo4j window and the Platform window.
 
 全部停止后 8503 / 7474 / 7475 / 7687 四个端口都会释放。
 
+### Neo4j Browser 连接（演示用）
+
+打开 <http://127.0.0.1:7474> 会看到 “Connect to instance” 表单，填写：
+
+| 字段 | 值 |
+| --- | --- |
+| Protocol | `bolt://` |
+| Connection URL | `127.0.0.1:7687` |
+| Database user | `neo4j` |
+| Password | `config.json` 里的 `neo4j_password`（本机已配置） |
+
+也可以直接用预填链接（Protocol / URL / User 自动填好，只需输入密码）：
+
+<http://127.0.0.1:7474/?connectURL=bolt://127.0.0.1:7687>
+
+连接成功后 Browser 会记住该连接，下次进入点一下即可。
+
 端口约定：
 
 | 端口 | 用途 |
