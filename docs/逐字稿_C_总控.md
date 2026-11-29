@@ -32,12 +32,13 @@
 **舞台动作：**
 
 1. C 打开 `元智能体调度`；
-2. 在“流水数据源”选择 `data/imports/transactions.csv`；
+2. 在“流水数据源”选择 `data/imports/transactions.csv`（文件已预置，不需要现场复制）；
 3. 点击 `加载目标数据`。
 
 **C：**
 
 > 我这边打开主平台的“元智能体调度”。  
+> 数据文件已经预置在导入目录。  
 > 流水数据源选择 `data/imports/transactions.csv`，42,175 条。  
 > 点击“加载目标数据”。
 

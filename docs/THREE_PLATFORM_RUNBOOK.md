@@ -81,6 +81,24 @@ http://192.168.0.199:8501
 
 局域网访问使用 `192.168.0.199:8501`；本机两个地址都可以。
 
+### 3. 赛场数据已预置
+
+本次赛场数据已经放在：
+
+```text
+data/imports/transactions.csv
+42,175 条
+```
+
+Node1 页面按 F5 后，在 `元智能体调度` 的“流水数据源”里选择它，点击“加载目标数据”。
+
+**赛前不要再执行 `reset_demo_data.py --all`**，否则会清掉这份导入数据。  
+如果已经清过，恢复一行：
+
+```powershell
+Copy-Item data\prepared\transactions_42175.csv data\imports\transactions.csv -Force
+```
+
 ---
 
 ## 二、启动自检（可直接作为赛场演示）
@@ -204,6 +222,12 @@ python scripts/reset_demo_data.py --all
 - `.env`；
 - 三个平台的代码。
 
+如果清理后马上要进入下一场演示，恢复赛场数据：
+
+```powershell
+Copy-Item data\prepared\transactions_42175.csv data\imports\transactions.csv -Force
+```
+
 清完后验证：
 
 ```powershell
@@ -325,7 +349,9 @@ Invoke-WebRequest http://127.0.0.1:8501/_stcore/health -UseBasicParsing
 - [ ] Node1 `graph_summary()` 能连到 Node3；
 - [ ] Node2 页面显示 Node1 共享已连接；
 - [ ] Node3 页面显示 Node1 共享已连接；
-- [ ] 三平台数据均为空（赛前）；
+- [ ] `data/imports/transactions.csv` 已预置，Node1 页面能选到 42,175 条；
+- [ ] 图库/任务为空（或赛前已清理）；
+- [ ] 不要在执行清理后忘记恢复赛场数据；
 - [ ] 浏览器只保留三个平台标签页；
 - [ ] 三台电脑接电源，关闭睡眠；
 - [ ] 已准备备用录屏。
