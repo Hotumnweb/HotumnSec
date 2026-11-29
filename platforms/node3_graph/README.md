@@ -5,9 +5,20 @@
 
 依赖（一次安装即可）：`pip install -r platforms\node3_graph\requirements.txt`（Python 3.10+，实测 3.14）。
 
-## 启动与停止（命令行方式）
+## 启动 / 停止 / 清理数据（命令行方式）
 
-打开 cmd，进入平台目录，输入 `run.cmd`：
+**演示前先清理数据**（建议每次上场前执行一次；会清空图谱和导出文件）：
+
+```bat
+cd D:\jlzx_node3\platforms\node3_graph
+clean.cmd
+```
+
+- 需要输入 `y` 确认；`clean.cmd /y` 免确认（脚本化演示用）；
+- 清理范围：Neo4j 图谱全部节点/关系 + `exports/` 生成文件；保留代码、配置、凭据、Neo4j 安装；
+- Neo4j 没启动时脚本会自动拉起它。
+
+**启动**：打开 cmd，进入平台目录，输入 `run.cmd`：
 
 ```bat
 d:
@@ -15,7 +26,8 @@ cd D:\jlzx_node3\platforms\node3_graph
 run.cmd
 ```
 
-脚本会自动按顺序启动 Neo4j（7687）、Neo4j Browser（7474）、图分析平台（8503），就绪后打开浏览器：
+脚本按顺序启动 Neo4j（7687）、Neo4j Browser（7474）、图分析平台（8503），就绪后只打印访问地址，
+**不会自动打开浏览器**，需要你自己打开页面：
 
 ```text
 Node3 Graph Platform
@@ -35,14 +47,19 @@ Node3 Graph Platform
  Bolt       : bolt://127.0.0.1:7687
  LAN        : http://192.168.0.198:8503
 ------------------------------------------------------------
-Ready. Keep the Neo4j and Platform windows open.
+Ready. Open the pages manually in your browser:
+  Platform : http://127.0.0.1:8503
+  Neo4j UI : http://127.0.0.1:7474
+Keep the Neo4j and Platform windows open.
 ```
 
-停止（同一个目录）：
+**停止**（同一个目录）：
 
 ```bat
 stop.cmd
 ```
+
+一次停掉 8503 / 7474 / 7475 / 7687 四个端口对应的服务。
 
 端口约定：
 

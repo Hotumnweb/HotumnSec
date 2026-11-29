@@ -64,9 +64,12 @@ echo   Neo4j UI   : %NEO4J_URL%   (user: neo4j)
 echo   Bolt       : bolt://127.0.0.1:7687
 echo   LAN        : http://192.168.0.198:8503
 echo  ------------------------------------------------------------
-echo   Ready. Keep the Neo4j and Platform windows open.
+echo   Ready. Open the pages manually in your browser:
+echo     Platform : %PLATFORM_URL%
+echo     Neo4j UI : %NEO4J_URL%
 echo.
-start "" "%PLATFORM_URL%"
+echo   Keep the Neo4j and Platform windows open.
+echo.
 exit /b 0
 
 :fail_neo4j
