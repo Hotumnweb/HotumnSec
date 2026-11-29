@@ -164,3 +164,21 @@ Node2/Node3 上可访问：
 详细记录见 `handoff/NODE2_ACCEPTANCE.md`。
 
 下一步：Node3（192.168.0.198）按 `handoff/PROMPT_NODE3_GRAPH.md` 开始。
+
+---
+
+## 6. Node3 当前状态（2026-11-29）
+
+Node3 图分析平台已上线：
+
+- `8503/_stcore/health` = `ok`；
+- 六个预设查询、pandas、CSV/JSON 导出、只读拦截均已自测；
+- 提交：`b3eda01`；
+- **但真实数据集成未通过**：
+  - Node3 `7687/7474` 从 Node1 不可达；
+  - Node3 图谱仍为 0/0；
+  - Node1 仍写本地 Neo4j；
+  - Node3 尚未连接 Node1 共享目录。
+
+修复提示词：`handoff/PROMPT_NODE3_FIX.md`  
+验收记录：`handoff/NODE3_ACCEPTANCE.md`
