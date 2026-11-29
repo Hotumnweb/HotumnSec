@@ -3,67 +3,80 @@
 > 独立平台，端口 **8503**，只读本机 Neo4j（本机 `bolt://127.0.0.1:7687`；对 Node1/Node2 开放 `bolt://192.168.0.198:7687`）。
 > 操作员不用记 Cypher：点六个按钮就能看图谱规模、多层归集、环形链、快进快出、账户逐笔往来、导出证据。
 
-## 启动
+依赖（一次安装即可）：`pip install -r platforms\node3_graph\requirements.txt`（Python 3.10+，实测 3.14）。
 
-```powershell
-cd platforms\node3_graph
-streamlit run app.py --server.port 8503 --server.address 0.0.0.0
+## 启动与停止（命令行方式）
+
+打开 cmd，进入平台目录，输入 `run.cmd`：
+
+```bat
+d:
+cd D:\jlzx_node3\platforms\node3_graph
+run.cmd
 ```
 
-打开 <http://127.0.0.1:8503>。
+脚本会自动按顺序启动 Neo4j（7687）、Neo4j Browser（7474）、图分析平台（8503），就绪后打开浏览器：
 
-也可以直接跑 `.\run_platform.ps1`（自动用 `D:\Python314\python.exe` 并固定 8503）。
+```text
+Node3 Graph Platform
+--------------------
+ Neo4j ..... 7474 UI / 7475 HTTP / 7687 bolt
+ Platform .. 8503
 
-依赖（Python 3.10+，实测 3.14）：
+[1/5] Neo4j ......... starting
+[2/5] Neo4j Browser .. starting on 7474
+[3/5] Waiting for Neo4j (first start takes 10-20 s) ...
+[4/5] Platform ....... starting
+[5/5] Waiting for platform ...
 
-```powershell
-pip install -r platforms\node3_graph\requirements.txt
+------------------------------------------------------------
+ Platform   : http://127.0.0.1:8503
+ Neo4j UI   : http://127.0.0.1:7474   (user: neo4j)
+ Bolt       : bolt://127.0.0.1:7687
+ LAN        : http://192.168.0.198:8503
+------------------------------------------------------------
+Ready. Keep the Neo4j and Platform windows open.
 ```
 
-## 日常启动 / 停止（赛场演示：双击两个 cmd 就行）
+停止（同一个目录）：
 
-目录：`D:\jlzx_node3\platforms\node3_graph\`
-
-| 脚本 | 作用 |
-| --- | --- |
-| **`启动平台.cmd`** | **演示用一键启动**：Neo4j 图数据库（7687）→ Neo4j Browser 界面（7474）→ 图分析平台（8503）→ 自动打开浏览器。带进度提示，已在运行的服务自动跳过，可重复双击。 |
-| **`停止平台.cmd`** | 一次停止 8503 / 7474 / 7475 / 7687 全部服务 |
+```bat
+stop.cmd
+```
 
 端口约定：
 
 | 端口 | 用途 |
 | --- | --- |
 | `8503` | 图分析平台（本平台） |
-| `7474` | Neo4j Browser 可视化界面（浏览器打开 <http://127.0.0.1:7474>，账号 `neo4j`） |
+| `7474` | Neo4j Browser 可视化界面（<http://127.0.0.1:7474>，账号 `neo4j`） |
 | `7475` | Neo4j HTTP API（内部用，一般不打开） |
 | `7687` | Neo4j Bolt 图数据库（Node1 写图库用 `bolt://192.168.0.198:7687`） |
 
-启动后平台地址 <http://127.0.0.1:8503>（Node1 访问用 `http://192.168.0.198:8503`）。
-
 注意：
 
-1. 启动会打开 3 个窗口：`Neo4j 图数据库`、`Neo4j Browser`（最小化，可不管）、`Node3 图分析平台`。
-   **前两个不要关**，关掉对应服务就停；平台窗口关掉即停平台。全部关掉后重新双击 `启动平台.cmd` 即可。
-2. 机器重启 / 会话结束后，同样双击 `启动平台.cmd` 重新拉起。
+1. `run.cmd` 会打开 3 个窗口：`Neo4j 7687`、`Neo4j Browser 7474`（最小化）、`Node3 Platform 8503`。
+   **Neo4j 和 Platform 两个窗口不要关**；关掉即停止对应服务。全部关掉后重新运行 `run.cmd` 即可。
+2. 机器重启 / 会话结束后，同样运行 `run.cmd` 重新拉起。
 3. Node1 共享目录的只读凭据已持久化在 Windows 凭据管理器（`cmdkey`），正常不需要每次 `net use`；
    若共享显示“未连接”，再执行一次：
    `cmdkey /add:192.168.0.199 /user:192.168.0.199\jlzx_reader /pass:<password>` 后 `net use \\192.168.0.199\JingLianShare /persistent:yes`。
 4. 图谱数据由 Node1 任务写入，页面点“刷新连接与图谱状态”即可看到最新数据；平台本身不写库。
 
-手动命令（不用 cmd 时）：
+手动命令（不用 `run.cmd` 时）：
 
-```powershell
-# 1) Neo4j（窗口保持打开）
+```bat
+:: 1) Neo4j（窗口保持打开）
 E:\neo4j\start-neo4j.bat
 
-# 2) Neo4j Browser 界面（7474，静态服务）
+:: 2) Neo4j Browser 界面（7474，静态服务）
 D:\Python314\python.exe -m http.server 7474 --bind 0.0.0.0 --directory E:\neo4j\neo4j-community-5.26.33\web\browser
 
-# 3) 平台（另开一个窗口）
+:: 3) 平台（另开一个窗口）
 cd D:\jlzx_node3\platforms\node3_graph
 D:\Python314\python.exe -m streamlit run app.py --server.port 8503 --server.address 0.0.0.0
 
-# 4) 浏览器
+:: 4) 浏览器
 start http://127.0.0.1:8503
 ```
 
