@@ -69,14 +69,17 @@ E:\JingLianZhiXi_MultiAgent_FundTrace\start_platform.bat
 ```powershell
 conda activate fraud_agent
 cd /d E:\JingLianZhiXi_MultiAgent_FundTrace
-streamlit run app.py --server.port 8501 --server.address 127.0.0.1
+streamlit run app.py --server.port 8501 --server.address 0.0.0.0
 ```
 
 打开：
 
 ```text
 http://127.0.0.1:8501
+http://192.168.0.199:8501
 ```
+
+局域网访问使用 `192.168.0.199:8501`；本机两个地址都可以。
 
 ---
 
@@ -88,6 +91,7 @@ http://127.0.0.1:8501
 
 ```powershell
 Invoke-WebRequest http://127.0.0.1:8501/_stcore/health -UseBasicParsing
+Invoke-WebRequest http://192.168.0.199:8501/_stcore/health -UseBasicParsing
 Invoke-WebRequest http://192.168.0.200:8502/_stcore/health -UseBasicParsing
 Invoke-WebRequest http://192.168.0.198:8503/_stcore/health -UseBasicParsing
 ```

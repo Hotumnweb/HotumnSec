@@ -30,8 +30,8 @@ linkColor = "#38bdf8"
 showWidgetBorder = true
 
 [server]
-# 总控只在本机操作，避免 0.0.0.0 网卡异常导致 8501 不监听
-address = "127.0.0.1"
+# 允许局域网访问 Node1 总控大屏
+address = "0.0.0.0"
 headless = true
 # 赛中不要因为源码保存而自动重启
 runOnSave = false
