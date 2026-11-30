@@ -26,12 +26,31 @@ if errorlevel 1 (
   exit /b 1
 )
 
-if exist "\\192.168.0.199\JingLianShare\" (
-  echo [OK] Node1 share reachable.
-) else (
-  echo [WARN] Node1 share not reachable.
-  echo        The platform will show "Node1 not connected" until SMB is back.
+set "SHARE=\\192.168.0.199\JingLianShare"
+
+if exist "%SHARE%\" goto share_ok
+
+echo [WARN] Node1 share not connected. Trying saved credential...
+net use "%SHARE%" /persistent:yes <nul >nul 2>nul
+if exist "%SHARE%\" goto share_ok
+
+echo.
+echo Node1 SMB session is missing (normal after reboot / logoff).
+echo Account: 192.168.0.199\jlzx_reader
+set /p SHAREPASS=Enter password (leave empty to skip): 
+if "%SHAREPASS%"=="" goto share_fail
+net use "%SHARE%" /user:192.168.0.199\jlzx_reader "%SHAREPASS%" /persistent:yes >nul 2>nul
+if exist "%SHARE%\" (
+  cmdkey /add:192.168.0.199 /user:192.168.0.199\jlzx_reader /pass:"%SHAREPASS%" >nul 2>nul
+  goto share_ok
 )
+:share_fail
+echo [WARN] Node1 share still not reachable.
+echo        The platform will show "Node1 not connected"; upload evidence or fix SMB first.
+goto start
+:share_ok
+echo [OK] Node1 share reachable.
+:start
 echo.
 echo Starting Streamlit on port 8502 ...
 echo Keep this window open. Press Ctrl+C to stop.

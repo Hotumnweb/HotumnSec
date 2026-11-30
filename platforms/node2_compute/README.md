@@ -51,6 +51,23 @@ start_platform.bat
 脚本会检查 `python` 和 `streamlit`、提示 Node1 共享是否可达、启动 8502，并在窗口里保留运行日志。
 **窗口不要关**；按 `Ctrl+C` 停止。
 
+### Node1 共享掉线（重启/注销后）
+
+SMB 会话属于当前 Windows 登录会话，重启或注销后会消失。`start_platform.bat` 已做自动重连：
+
+1. 先尝试用 Windows 凭据管理器里保存的 `jlzx_reader` 凭据连接；
+2. 失败会提示输入一次密码，成功后用 `cmdkey` 保存，以后不再询问。
+
+手动重建（密码换成实际值）：
+
+```bat
+cmdkey /add:192.168.0.199 /user:192.168.0.199\jlzx_reader /pass:<密码>
+net use \\192.168.0.199\JingLianShare /persistent:yes
+Test-Path \\192.168.0.199\JingLianShare\runtime\tasks
+```
+
+查看已保存凭据：`cmdkey /list`（应出现 `Domain:target=192.168.0.199`、用户 `jlzx_reader`）。
+
 ### 方式 B：PowerShell
 
 ```powershell
