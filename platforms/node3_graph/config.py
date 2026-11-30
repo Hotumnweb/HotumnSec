@@ -38,6 +38,11 @@ DEFAULT_CONFIG: dict = {
     "table_rows": 200,
     "query_timeout_s": 60,
     "share_timeout_note": True,
+    # 大模型（Ollama，OpenAI 兼容 /api/chat）：自然语言生成 Cypher 的智能兜底
+    "llm_enabled": True,
+    "llm_base_url": "http://192.168.0.200:11434",
+    "llm_model": "qwen3.5-9b-tools:q4km",
+    "llm_timeout_s": 120,
 }
 
 _TABLE_ROWS_RANGE = (10, 5000)
@@ -98,6 +103,13 @@ def normalize(raw: dict) -> dict:
             merged.get("query_timeout_s"), DEFAULT_CONFIG["query_timeout_s"], "query_timeout_s"
         ),
         "share_timeout_note": bool(merged.get("share_timeout_note", True)),
+        "llm_enabled": bool(merged.get("llm_enabled", DEFAULT_CONFIG["llm_enabled"])),
+        "llm_base_url": (
+            str(merged.get("llm_base_url") or "").strip().rstrip("/")
+            or DEFAULT_CONFIG["llm_base_url"]
+        ),
+        "llm_model": str(merged.get("llm_model") or "").strip() or DEFAULT_CONFIG["llm_model"],
+        "llm_timeout_s": _as_int(merged.get("llm_timeout_s"), DEFAULT_CONFIG["llm_timeout_s"], "llm_timeout_s"),
     }
 
 
@@ -138,6 +150,15 @@ def load_with_note() -> tuple[dict, str, list[str]]:
     if env_share:
         cfg["node1_share"] = env_share
 
+    env_llm_base = os.getenv("LLM_BASE_URL", "").strip()
+    env_llm_model = os.getenv("LLM_MODEL", "").strip()
+    if env_llm_base:
+        cfg["llm_base_url"] = env_llm_base.rstrip("/")
+        sources.append("LLM_BASE_URL")
+    if env_llm_model:
+        cfg["llm_model"] = env_llm_model
+        sources.append("LLM_MODEL")
+
     return cfg, "；".join(notes), sources
 
 
@@ -156,6 +177,10 @@ def public_view(cfg: dict) -> dict:
         "node1_share": cfg.get("node1_share") or "",
         "table_rows": cfg.get("table_rows", 200),
         "query_timeout_s": cfg.get("query_timeout_s", 60),
+        "llm_enabled": bool(cfg.get("llm_enabled")),
+        "llm_base_url": cfg.get("llm_base_url", ""),
+        "llm_model": cfg.get("llm_model", ""),
+        "llm_timeout_s": cfg.get("llm_timeout_s", 120),
     }
 
 

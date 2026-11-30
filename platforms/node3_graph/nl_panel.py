@@ -14,12 +14,14 @@
 from __future__ import annotations
 
 import math
+import re
 import time
 
 import pandas as pd
 import streamlit as st
 
 import graph_service
+import llm_cypher
 import nl2cypher
 import panels
 import theme
@@ -69,7 +71,6 @@ def _display(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def _build_sample_figure(edges: pd.DataFrame):
-    """把采样边数据画成资金关系图（优先力导向布局，失败退回环形布局）。"""
     import plotly.graph_objects as go
 
     if edges is None or edges.empty:
@@ -159,6 +160,32 @@ def _build_sample_figure(edges: pd.DataFrame):
     return figure
 
 
+MODES = {
+    "auto": "自动（规则优先，复杂问法用大模型）",
+    "rule": "只用规则引擎",
+    "llm": "只用大模型（智能体生成）",
+}
+
+
+@st.cache_data(ttl=30, show_spinner=False)
+def _cached_llm_status(base_url: str) -> dict:
+    return llm_cypher.availability(base_url, timeout_s=4)
+
+
+def _looks_complex(goal: str) -> bool:
+    """规则引擎覆盖不了/容易理解错的中文问法，自动交给大模型。"""
+    text = goal or ""
+    if re.search(r"平均|均值|占比|比例|分布|趋势|每月|每周|每天|分组|中位数|去重|环比|同比", text):
+        return True
+    if re.search(r"且|并且|同时|以及", text) and re.search(r"金额|时间|摘要|账户", text):
+        return True
+    # 形如“金额在 1000 到 5000 之间”的区间（先排除日期）
+    stripped = re.sub(r"\d{4}[-/年]\d{1,2}[-/月]\d{1,2}日?", " ", text)
+    if re.search(r"\d[^，。；]{0,12}(到|至|之间)[^，。；]{0,12}\d", stripped):
+        return True
+    return False
+
+
 def _execute(result: dict, client) -> tuple[pd.DataFrame, dict | None, object | None, dict]:
     algorithm = result.get("algorithm")
     if algorithm == "rings":
@@ -201,18 +228,70 @@ def _execute(result: dict, client) -> tuple[pd.DataFrame, dict | None, object | 
     return df, response, None, {}
 
 
-def _run(goal: str, client, cfg: dict) -> None:
+def _run(goal: str, client, cfg: dict, mode: str = "auto") -> None:
     started = time.perf_counter()
-    try:
-        result = nl2cypher.translate(goal, limit=int(cfg.get("table_rows", 200)))
-    except Exception as exc:  # noqa: BLE001
-        st.session_state["nl_result"] = {"ok": False, "explain": f"转换失败：{describe_exception(exc)}"}
-        return
+    limit = int(cfg.get("table_rows", 200))
+    rule_result = None
+    llm_error = ""
+    llm_meta: dict = {}
 
-    if not result["ok"]:
-        st.session_state["nl_result"] = {"ok": False, "explain": result["explain"]}
-        return
+    if mode in ("auto", "rule"):
+        try:
+            rule_result = nl2cypher.translate(goal, limit=limit)
+        except Exception as exc:  # noqa: BLE001
+            rule_result = {"ok": False, "explain": f"规则转换失败：{describe_exception(exc)}"}
 
+    use_llm = False
+    if mode == "llm":
+        use_llm = True
+    elif mode == "auto" and rule_result is not None:
+        if not rule_result.get("ok"):
+            use_llm = bool(cfg.get("llm_enabled", True))
+        elif _looks_complex(goal):
+            status = _cached_llm_status(str(cfg.get("llm_base_url") or ""))
+            use_llm = bool(cfg.get("llm_enabled", True)) and bool(status.get("ok"))
+
+    result = None
+    engine = "rule"
+    if use_llm:
+        llm = llm_cypher.generate(goal, cfg, limit=limit)
+        if llm.get("ok"):
+            result = {
+                "ok": True,
+                "intent": "llm",
+                "cypher": llm["cypher"],
+                "literal": llm["literal"],
+                "params": {},
+                "explain": "大模型生成只读 Cypher（已通过只读校验）",
+                "algorithm": None,
+                "dedupe": None,
+                "engine": "llm",
+            }
+            engine = "llm"
+            llm_meta = {"model": llm.get("model"), "ms": llm.get("elapsed_ms"), "raw": llm.get("raw", "")}
+        else:
+            llm_error = llm.get("error", "")
+            if rule_result and rule_result.get("ok"):
+                result = rule_result
+                engine = "rule"
+            else:
+                rule_explain = (rule_result or {}).get("explain") or "规则未识别"
+                st.session_state["nl_result"] = {
+                    "ok": False,
+                    "explain": f"规则引擎与大模型都没有生成成功。\n- 规则：{rule_explain}\n- 大模型：{llm_error}",
+                }
+                return
+    else:
+        if not rule_result or not rule_result.get("ok"):
+            explain = (rule_result or {}).get("explain") or "没有识别出查询目标。"
+            if mode == "rule" and cfg.get("llm_enabled"):
+                explain += "\n（当前为“只用规则引擎”模式；换成“自动”或“只用大模型”可让智能体生成）"
+            st.session_state["nl_result"] = {"ok": False, "explain": explain}
+            return
+        result = rule_result
+        engine = "rule"
+
+    result.setdefault("engine", engine)
     try:
         df, response, figure, meta = _execute(result, client)
     except QueryError as exc:
@@ -223,7 +302,6 @@ def _run(goal: str, client, cfg: dict) -> None:
         return
 
     elapsed = round((time.perf_counter() - started) * 1000, 1)
-
     dedupe = result.get("dedupe")
     if dedupe and dedupe in df.columns and not df.empty:
         sort_columns = [column for column in ("upstream_count", "inflow", "txn_count") if column in df.columns]
@@ -238,6 +316,9 @@ def _run(goal: str, client, cfg: dict) -> None:
         "response": response,
         "figure": figure,
         "meta": meta,
+        "engine": engine,
+        "llm_meta": llm_meta,
+        "llm_error": llm_error,
     }
     st.session_state["last_query"] = {
         "label": "自然语言查询",
@@ -256,7 +337,7 @@ def render(client, cfg: dict) -> None:
     if requested and st.session_state.get("nl_deeplink") != requested:
         st.session_state["nl_deeplink"] = requested
         st.session_state["nl_goal"] = requested
-        _run(requested, client, cfg)
+        _run(requested, client, cfg, "auto")
 
     st.caption("示例：" + " ｜ ".join(nl2cypher.EXAMPLES[:3]) + " …… 更多问法见下方折叠区。")
     st.text_area(
@@ -265,11 +346,38 @@ def render(client, cfg: dict) -> None:
         height=88,
         placeholder="例如：找出转入金额最多的前 10 个账户；绘制账户图谱；画出 ACC_01446 的关系图",
     )
+
+    mode_labels = list(MODES.values())
+    mode_label = st.radio("生成方式", mode_labels, index=0, horizontal=True, key="nl_mode_label")
+    mode = next((key for key, label in MODES.items() if label == mode_label), "auto")
+    llm_status = _cached_llm_status(str(cfg.get("llm_base_url") or ""))
+    if cfg.get("llm_enabled") and llm_status.get("ok"):
+        model_list = "、".join(llm_status.get("models", [])[:4]) or "—"
+        st.caption(
+            f"大模型：{cfg.get('llm_model')} @ {cfg.get('llm_base_url')}"
+            f"（在线，可用：{model_list}）；复杂/未识别问法会自动交给它生成只读 Cypher"
+        )
+    elif cfg.get("llm_enabled"):
+        st.caption(f"大模型：离线（{str(llm_status.get('error'))[:90]}），当前只用规则引擎")
+    else:
+        st.caption("大模型：未启用（config.json 的 llm_enabled=false）")
+
     action_columns = st.columns([1.2, 1, 3.6])
     run_clicked = action_columns[0].button("转换并执行", key="nl_run", type="primary", width="stretch")
     clear_clicked = action_columns[1].button("清空结果", key="nl_clear", width="stretch")
     if clear_clicked:
         st.session_state.pop("nl_result", None)
+
+    if (
+        st.session_state.get("nl_result", {}).get("engine") == "rule"
+        and cfg.get("llm_enabled")
+        and llm_status.get("ok")
+    ):
+        if st.button("改用大模型重写此目标", key="nl_llm_rewrite"):
+            rewrite_goal = (st.session_state.get("nl_goal") or "").strip()
+            if rewrite_goal:
+                with st.spinner("大模型生成中（首次约 10-30 秒）……"):
+                    _run(rewrite_goal, client, cfg, "llm")
 
     with st.expander(
         "可用问法示例（规模 / 账户 / 金额 / 时间 / 归集 / 环链 / 快进快出 / Top N / 绘制图谱）",
@@ -282,8 +390,8 @@ def render(client, cfg: dict) -> None:
         if not goal:
             st.warning("请先输入一句中文目标。")
         else:
-            with st.spinner("正在把中文转换成 Cypher 并执行……"):
-                _run(goal, client, cfg)
+            with st.spinner("正在生成只读 Cypher 并执行（复杂问法会调用大模型，首次约 10-30 秒）……"):
+                _run(goal, client, cfg, mode)
 
     stored = st.session_state.get("nl_result")
     if not stored:
@@ -301,6 +409,17 @@ def render(client, cfg: dict) -> None:
     meta = stored.get("meta") or {}
 
     st.success(f"识别意图：{result['intent']} · {result['explain']}")
+    engine = stored.get("engine") or result.get("engine") or "rule"
+    if engine == "llm":
+        llm_meta = stored.get("llm_meta") or {}
+        st.caption(
+            f"生成方式：大模型 {llm_meta.get('model') or cfg.get('llm_model')}"
+            f"（{float(llm_meta.get('ms') or 0):.0f} ms，已通过只读校验）"
+        )
+    else:
+        st.caption("生成方式：本地规则引擎（离线）")
+    if stored.get("llm_error") and engine == "rule":
+        st.warning(f"大模型生成失败，已回退规则引擎：{stored['llm_error']}")
     if meta.get("top_account"):
         top_row = meta.get("top_row") or {}
         st.info(

@@ -405,7 +405,11 @@ def translate(goal: str, limit: int = DEFAULT_LIMIT) -> dict:
             return _result("account_flows", cypher, params2, f"查询账户 {account} 的{label}")
 
     # ---------------- 7) Top N 账户 ----------------
-    if re.search(r"(前|top)\s*\d+|最多|最高|排名|排行", text, re.IGNORECASE):
+    has_top = re.search(r"(前|top)\s*\d+|最多|最高|排名|排行", text, re.IGNORECASE)
+    has_metric = re.search(
+        r"转入|流入|收款|入账|汇入|转出|流出|付款|出账|支出|笔数|次数|交易量|活跃", text
+    )
+    if has_top and has_metric:
         top_limit = _extract_limit(text, 10)
         if re.search(r"笔数|次数|交易量|活跃", text):
             cypher = (

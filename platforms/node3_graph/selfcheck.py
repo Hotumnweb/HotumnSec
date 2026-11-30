@@ -28,6 +28,7 @@ if str(PLATFORM_DIR) not in sys.path:
 import config as platform_config  # noqa: E402
 import export_service  # noqa: E402
 import graph_service  # noqa: E402
+import llm_cypher  # noqa: E402
 import nl2cypher  # noqa: E402
 from neo4j_client import GraphClient, QueryError, assert_readonly  # noqa: E402
 
@@ -48,6 +49,7 @@ def check(name: str, fn) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Node3 图分析平台自检")
     parser.add_argument("--export", action="store_true", help="额外验证 ⑥ 导出")
+    parser.add_argument("--llm", action="store_true", help="额外验证大模型生成 Cypher（需要 Node2 Ollama）")
     args = parser.parse_args()
 
     cfg, note, sources = platform_config.load_with_note()
@@ -177,6 +179,31 @@ def main() -> int:
             return True, f"参数已内联并可独立执行，返回 {len(response['rows'])} 行"
 
         check("Cypher 参数内联（可直接粘贴 Neo4j Browser）", _nl2cypher_literal)
+
+        def _llm_status():
+            if not cfg.get("llm_enabled"):
+                return True, "config.json 未启用大模型（跳过）"
+            status = llm_cypher.availability(str(cfg.get("llm_base_url") or ""))
+            if status.get("ok"):
+                models = "、".join(status.get("models", [])[:3]) or "—"
+                return True, f"在线 {cfg.get('llm_base_url')}（可用：{models}）"
+            return True, f"离线，规则引擎仍可用：{str(status.get('error'))[:80]}"
+
+        check("大模型服务（可选）", _llm_status)
+
+        if args.llm:
+
+            def _llm_generate():
+                result = llm_cypher.generate(
+                    "金额在 1000 到 5000 之间且摘要包含 P2P 的转账，取前 5 条", cfg, limit=5
+                )
+                if not result["ok"]:
+                    return False, result["error"]
+                assert_readonly(result["cypher"])
+                response = client.run(result["cypher"], {})
+                return True, f"{result['model']} 生成并通过只读校验，返回 {len(response['rows'])} 行"
+
+            check("大模型生成 Cypher（--llm）", _llm_generate)
 
         # 只读守卫
         def _reject_create():
