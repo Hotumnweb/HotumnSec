@@ -26,6 +26,15 @@ if errorlevel 1 (
   exit /b 1
 )
 
+powershell -NoProfile -Command "if (Get-NetTCPConnection -LocalPort 8502 -State Listen -ErrorAction SilentlyContinue) { exit 1 } else { exit 0 }"
+if errorlevel 1 (
+  echo [INFO] Platform is already running on port 8502.
+  echo        Open: http://127.0.0.1:8502
+  echo        Stop the existing window with Ctrl+C before starting a new one.
+  pause
+  exit /b 0
+)
+
 set "SHARE=\\192.168.0.199\JingLianShare"
 
 if exist "%SHARE%\" goto share_ok
