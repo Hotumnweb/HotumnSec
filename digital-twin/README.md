@@ -1,7 +1,7 @@
 # 警链智析 · 资金穿透数字孪生
 
 > 三台电脑 · 三个平台 · 一条可复核的证据链  
-> 三节点沙盘 + 城市级算力园区 + 数据流线 + 自动巡演
+> 数据中心控制室视角：资金图谱 + 流水账本 + 服务器集群 + 证据档案
 
 ---
 
@@ -19,77 +19,74 @@ start_digital_twin.bat
 http://127.0.0.1:8600
 ```
 
-也可以手动：
+也可手动：
 
 ```powershell
 cd /d E:\JingLianZhiXi_MultiAgent_FundTrace\digital-twin
 python -m http.server 8600 --bind 127.0.0.1
 ```
 
-页面是本地 Three.js 场景；资产已经放在 `assets/`，不依赖外网 CDN。
+资产、Three.js 模块全部本地加载，不依赖外网 CDN。
 
 ---
 
-## 2. 页面内容
+## 2. 场景语义
 
-### 中心：三平台沙盘
+这不是城市，也不是抽象粒子。每个物件的含义：
 
-- Node1 总控
-- Node2 算力
-- Node3 图数据
-- 中央元智能体核心与资金图谱
+| 场景对象 | 含义 |
+|---|---|
+| 左侧账本堆叠 + 交易行 | 数据源：42,175 条银行流水进入 Node1 |
+| 中央全息桌 + 控制台 | Node1 总控：任务、队列、Supervisor 调度 |
+| 左上方发光网络 | Node3 图数据：3,492 个账户、42,175 条转账边、93 个可疑账户 |
+| 右侧竖排机柜 + GPU | Node2 算力：服务器机柜、GPU、Ollama 报告生成 |
+| 后墙四块档案面板 | 证据报告：资金网络、重点账户、风险判断、侦查建议 |
+| 流动光点 / 光轨 | 数据流：源 → Node1 → Node3 → Node2 → 归档 |
 
-### 外围：城市级算力园区
-
-- 商业楼宇与工业数据机房
-- 环形道路、车辆流线
-- 太阳能板、集装箱、储罐、水塔
-- 源数据入口与报告/证据归档门户
-
-### 数据流
+对应的五个阶段：
 
 ```text
-源数据入口 → Node1 解析 → Node3 图谱 → 图规则
-→ Node2 报告 → Node1 证据归档
+01 原始流水接入
+02 解析 / 图谱写入
+03 图规则分析
+04 AI 研判报告
+05 证据归档 / 复核
 ```
 
 ---
 
 ## 3. 操作
 
-- 拖动：旋转视角
+- 拖动：旋转
 - 滚轮：缩放
 - 点击发光标签：查看平台职责
-- 左侧 01–05 阶段：点击切换
-- 播放：自动巡演
-- 重置视角：回到默认构图
-- 全屏：投屏
+- 左侧 01–05 阶段：切换流程
+- 播放 / 重置视角 / 全屏
 
 ---
 
 ## 4. 数据口径
 
-页面当前使用赛前联调口径：
-
 ```text
 原始流水：42,175
 图账户：3,492
+转账边：42,175
 可疑账户：93
 归集 / 环链 / 快进快出：10 / 12 / 37
 报告速度：31.35 tok/s
 全流程：54.0 秒
 ```
 
-这是流程数字孪生，不是实时任务镜像；后续可以接 `runtime/tasks`、Node2 报告耗时和 Node3 图谱规模，变成任务驱动的实时孪生。
+当前是赛前联调口径的流程数字孪生，不是实时任务镜像。
 
 ---
 
 ## 5. 资产与许可
 
-- 主沙盘：项目原有 `main.glb`
-- 城市楼宇/工业建筑：Kenney **City Kit (Commercial / Industrial)**
-- 许可：Creative Commons CC0，可商用；原始许可文件保留在 `assets/LICENSE_*.txt`
-- Three.js 及后期模块：本地 `vendor/`，不依赖外网
+- 场景与数据流：Three.js 程序化建模
+- 服务器机柜、控制台、GPU、全息桌：Grab3D **CC0** 免费模型
+- 许可：CC0 1.0，可商用、免署名
+- `vendor/` 内置 Three.js 及后期模块，不请求 CDN
 
 ---
 
@@ -102,14 +99,12 @@ digital-twin/
 ├─ main.js
 ├─ start_digital_twin.bat
 ├─ assets/
-│  ├─ main.glb
-│  ├─ city_commercial/
-│  ├─ city_industrial/
-│  └─ LICENSE_*.txt
+│  ├─ server-rack.glb
+│  ├─ control-console.glb
+│  ├─ graphics-card.glb
+│  ├─ holo-map-table.glb
+│  └─ LICENSE_grab3d.txt
 ├─ vendor/
-│  ├─ three.module.js
-│  ├─ three.core.js
-│  └─ jsm/
 ├─ preview-digital-twin.png
 └─ README.md
 ```
@@ -118,7 +113,7 @@ digital-twin/
 
 ## 7. 限制
 
-- 第一版为赛前流程口径，不是实时数据；
-- 城市建筑为程序化摆放的 CC0 低模资产，风格是科技园区而非实景城市；
-- 摄像机自动旋转可以在赛场上关闭/暂停；
-- 需要在有 WebGL 的 Chrome/Edge 中运行。
+- 目前是流程孪生，不接实时任务；
+- 900 个图节点是 3,492 个账户的视觉采样，不是全量图；
+- 机柜、GPU、全息桌是 CC0 模型，整体数据流是程序化动画；
+- 下一步可接 Node1 `runtime/tasks`、Node3 查询结果和 Node2 报告 evidence，做成真实任务驱动的实时孪生。
