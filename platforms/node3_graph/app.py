@@ -37,6 +37,7 @@ import streamlit as st  # noqa: E402
 import config as platform_config  # noqa: E402
 import export_service  # noqa: E402
 import graph_service  # noqa: E402
+import nl_panel  # noqa: E402
 import node1_share  # noqa: E402
 import panels  # noqa: E402
 import theme  # noqa: E402
@@ -316,6 +317,10 @@ if payload.get("error"):
         st.caption("空图谱/连接失败时，其余按钮会显示空结果或错误提示，页面本身不会崩溃。")
 else:
     RENDERERS[active](payload)
+
+# ---------------------------------------------------------------- 自然语言查询
+
+nl_panel.render(client, cfg)
 
 # ---------------------------------------------------------------- 高级查询（折叠）
 

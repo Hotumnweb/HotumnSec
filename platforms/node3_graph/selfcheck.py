@@ -28,6 +28,7 @@ if str(PLATFORM_DIR) not in sys.path:
 import config as platform_config  # noqa: E402
 import export_service  # noqa: E402
 import graph_service  # noqa: E402
+import nl2cypher  # noqa: E402
 from neo4j_client import GraphClient, QueryError, assert_readonly  # noqa: E402
 
 RESULTS: list[tuple[str, bool, str]] = []
@@ -114,6 +115,40 @@ def main() -> int:
                 )
 
             check("⑤ 账户资金往来", _flows)
+
+        # 自然语言 → Cypher（离线规则引擎）
+        def _nl2cypher():
+            phrases = [
+                "图谱里有多少账户和转账",
+                "账户 ACC_00001 的资金往来",
+                "金额大于 1000 的转账",
+                "摘要包含 ACH 的交易",
+                "转入金额最多的前 5 个账户",
+                "找出多层归集账户",
+            ]
+            for phrase in phrases:
+                result = nl2cypher.translate(phrase)
+                if not result["ok"]:
+                    return False, f"未识别：{phrase}"
+                assert_readonly(result["cypher"])
+            return True, f"{len(phrases)} 条中文问法均生成只读 Cypher"
+
+        check("自然语言 → Cypher", _nl2cypher)
+
+        def _nl2cypher_execute():
+            result = nl2cypher.translate("列出所有账户", limit=5)
+            response = client.run(result["cypher"], result["params"])
+            return True, f"生成并执行成功，返回 {len(response['rows'])} 行"
+
+        check("自然语言查询执行", _nl2cypher_execute)
+
+        def _nl2cypher_reject():
+            result = nl2cypher.translate("帮我订个外卖")
+            if result["ok"]:
+                return False, "无关语句被误识别"
+            return True, "无法识别时正确给出提示"
+
+        check("自然语言无法识别时提示", _nl2cypher_reject)
 
         # 只读守卫
         def _reject_create():
