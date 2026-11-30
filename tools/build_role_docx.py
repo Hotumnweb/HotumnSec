@@ -124,7 +124,7 @@ def add_cover(doc: Document, title: str, role: str, subtitle: str, index: int) -
 
     p = doc.add_paragraph()
     p.space_before = Pt(45)
-    r = p.add_run("35 分钟赛场演示  |  Node1 8501 · Node2 8502 · Node3 8503")
+    r = p.add_run("35–40 分钟赛场演示  |  Node1 8501 · Node2 8502 · Node3 8503")
     set_run_font(r, 10.5, color=GRAY)
 
     p = doc.add_paragraph()
@@ -132,7 +132,7 @@ def add_cover(doc: Document, title: str, role: str, subtitle: str, index: int) -
     set_run_font(r, 10.5, color=GRAY)
 
     p = doc.add_paragraph()
-    r = p.add_run("版本：2026-11-29 初稿")
+    r = p.add_run("版本：2026-11-30 初稿")
     set_run_font(r, 10, color=GRAY)
     doc.add_page_break()
 
