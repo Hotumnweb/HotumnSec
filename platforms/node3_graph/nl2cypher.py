@@ -308,7 +308,7 @@ def translate(goal: str, limit: int = DEFAULT_LIMIT) -> dict:
         )
 
     # ---------------- 6) 绘制图谱（可视化） ----------------
-    if re.search(r"绘制|画出|画一下|可视化|关系图|网络图|节点图|图谱", text):
+    if re.search(r"绘制|画出|画一下|画.{0,2}图|可视化|关系图|网络图|节点图|图谱", text):
         if account:
             cypher = (
                 "MATCH (a:Account {id: $account})-[r:TRANSFER]-(b:Account) "
@@ -321,6 +321,24 @@ def translate(goal: str, limit: int = DEFAULT_LIMIT) -> dict:
                 {"account": account, "limit": 200},
                 f"绘制账户 {account} 的 1 跳资金关系图（中心账户 + 上下游）",
                 algorithm="subgraph",
+            )
+        if re.search(r"最多|最大|最高|排名|排行|top|前\s*\d+", text, re.IGNORECASE) and re.search(
+            r"金额|转账|交易", text
+        ):
+            by_count = bool(re.search(r"笔数|次数|交易量|活跃", text))
+            order = "txn_count DESC" if by_count else "total_amount DESC"
+            cypher = (
+                "MATCH (a:Account)-[r:TRANSFER]-() "
+                "RETURN a.id AS account, count(r) AS txn_count, round(sum(r.amount), 2) AS total_amount "
+                f"ORDER BY {order} LIMIT 1"
+            )
+            metric = "交易笔数" if by_count else "转账总金额"
+            return _result(
+                "graph_top_account",
+                cypher,
+                {},
+                f"先找{metric}最高的账户，再绘制它的 1 跳资金关系图",
+                algorithm="subgraph_top",
             )
         cypher = (
             "MATCH (a:Account) WITH a, coalesce(a.tx_count, 0) AS tx ORDER BY tx DESC LIMIT $node_limit "

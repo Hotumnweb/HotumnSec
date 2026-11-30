@@ -1,10 +1,14 @@
 # -*- coding: utf-8 -*-
-"""自然语言查询面板：中文目标 → 只读 Cypher → pandas 表格 / 关系图 + CSV。
+"""自然语言查询面板：中文目标 → 只读 Cypher → pandas 表格 / 资金关系图 + CSV。
 
 只读保证：
 - Cypher 由 ``nl2cypher.translate()`` 生成，内部再用 ``assert_readonly`` 二次校验；
 - 执行走 ``GraphClient.run()``（应用层拦截 + 数据库 READ 事务）；
 - 平台自身没有任何写 Cypher，清理数据请用 ``clean.cmd``。
+
+体验约定：
+- 页面主代码块展示的是「参数已内联」版本，可直接复制到 Neo4j Browser 运行；
+- 参数化版本收进折叠区，供需要复用的场景查看。
 """
 
 from __future__ import annotations
@@ -34,7 +38,7 @@ _LABELS = {
     "txn_count": "交易笔数",
     "inflow": "流入金额",
     "outflow": "转出金额",
-    "total_amount": "累计金额",
+    "total_amount": "转账总金额",
     "accounts": "账户数",
     "transfers": "转账边数",
     "upstream_count": "上游数量",
@@ -65,7 +69,7 @@ def _display(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def _build_sample_figure(edges: pd.DataFrame):
-    """把采样边数据画成环形布局的资金关系图（不需要额外布局库）。"""
+    """把采样边数据画成资金关系图（优先力导向布局，失败退回环形布局）。"""
     import plotly.graph_objects as go
 
     if edges is None or edges.empty:
@@ -83,19 +87,15 @@ def _build_sample_figure(edges: pd.DataFrame):
     count = len(node_ids)
     positions: dict[str, tuple[float, float]] = {}
     try:
-        try:
-            import networkx as nx
+        import networkx as nx
 
-            graph = nx.DiGraph()
-            for row in records:
-                src, dst = str(row.get("src") or ""), str(row.get("dst") or "")
-                if src and dst:
-                    graph.add_edge(src, dst)
-            layout = nx.spring_layout(graph, seed=42, k=1.6 / math.sqrt(max(len(graph.nodes), 1)))
-            for node, (x, y) in layout.items():
-                positions[node] = (float(x), float(y))
-        except ImportError:
-            raise
+        graph = nx.DiGraph()
+        for row in records:
+            src, dst = str(row.get("src") or ""), str(row.get("dst") or "")
+            if src and dst:
+                graph.add_edge(src, dst)
+        layout = nx.spring_layout(graph, seed=42, k=1.6 / math.sqrt(max(len(graph.nodes), 1)))
+        positions = {node: (float(x), float(y)) for node, (x, y) in layout.items()}
         if not positions:
             raise ValueError("empty layout")
     except Exception:  # noqa: BLE001 - 没有 networkx 时退回环形布局
@@ -110,6 +110,7 @@ def _build_sample_figure(edges: pd.DataFrame):
     positions = {
         node: ((x - center_x) / span * 2.2, (y - center_y) / span * 2.2) for node, (x, y) in positions.items()
     }
+
     amounts = [float(row.get("amount") or 0) for row in records] or [1.0]
     max_amount = max(amounts + [1.0])
 
@@ -158,29 +159,46 @@ def _build_sample_figure(edges: pd.DataFrame):
     return figure
 
 
-def _execute(result: dict, client) -> tuple[pd.DataFrame, dict | None, object | None]:
+def _execute(result: dict, client) -> tuple[pd.DataFrame, dict | None, object | None, dict]:
     algorithm = result.get("algorithm")
     if algorithm == "rings":
-        return graph_service.find_circular_loops(client), None, None
+        return graph_service.find_circular_loops(client), None, None, {}
     if algorithm == "suspects":
         fan_in = graph_service.find_fan_in(client)
         rings = graph_service.find_circular_loops(client)
         fast_io = graph_service.find_fast_in_fast_out(client)
-        return graph_service.suspect_accounts(client, fan_in, rings, fast_io), None, None
+        return graph_service.suspect_accounts(client, fan_in, rings, fast_io), None, None, {}
+    if algorithm == "subgraph_top":
+        top_response = client.run(result["cypher"], result["params"])
+        top_df = (
+            pd.DataFrame(top_response["rows"])
+            if top_response["rows"]
+            else empty_frame(top_response["columns"] or [])
+        )
+        if top_df.empty:
+            return top_df, top_response, None, {"top_df": top_df}
+        account = str(top_df.iloc[0]["account"])
+        flows = graph_service.account_flows(client, account, limit=200)
+        meta = {
+            "top_account": account,
+            "top_df": top_df,
+            "top_row": top_df.iloc[0].to_dict(),
+        }
+        return flows["edges"], top_response, panels.build_account_figure(account, flows), meta
     if algorithm == "subgraph":
         if result.get("intent") == "graph_account":
             account = str(result["params"].get("account") or "")
             flows = graph_service.account_flows(client, account, limit=200)
-            return flows["edges"], None, panels.build_account_figure(account, flows)
+            return flows["edges"], None, panels.build_account_figure(account, flows), {"account": account}
         response = client.run(result["cypher"], result["params"])
         edges = pd.DataFrame(response["rows"]) if response["rows"] else empty_frame(response["columns"] or [])
-        return edges, response, _build_sample_figure(edges)
+        return edges, response, _build_sample_figure(edges), {}
     response = client.run(result["cypher"], result["params"])
     if response["rows"]:
         df = pd.DataFrame(response["rows"])
     else:
         df = empty_frame(response["columns"] or [])
-    return df, response, None
+    return df, response, None, {}
 
 
 def _run(goal: str, client, cfg: dict) -> None:
@@ -188,10 +206,7 @@ def _run(goal: str, client, cfg: dict) -> None:
     try:
         result = nl2cypher.translate(goal, limit=int(cfg.get("table_rows", 200)))
     except Exception as exc:  # noqa: BLE001
-        st.session_state["nl_result"] = {
-            "ok": False,
-            "explain": f"转换失败：{describe_exception(exc)}",
-        }
+        st.session_state["nl_result"] = {"ok": False, "explain": f"转换失败：{describe_exception(exc)}"}
         return
 
     if not result["ok"]:
@@ -199,7 +214,7 @@ def _run(goal: str, client, cfg: dict) -> None:
         return
 
     try:
-        df, response, figure = _execute(result, client)
+        df, response, figure, meta = _execute(result, client)
     except QueryError as exc:
         st.session_state["nl_result"] = {"ok": False, "explain": f"执行失败：{exc}"}
         return
@@ -222,6 +237,7 @@ def _run(goal: str, client, cfg: dict) -> None:
         "df": df,
         "response": response,
         "figure": figure,
+        "meta": meta,
     }
     st.session_state["last_query"] = {
         "label": "自然语言查询",
@@ -242,9 +258,7 @@ def render(client, cfg: dict) -> None:
         st.session_state["nl_goal"] = requested
         _run(requested, client, cfg)
 
-    st.caption(
-        "示例：" + " ｜ ".join(nl2cypher.EXAMPLES[:3]) + " …… 更多问法见下方折叠区。"
-    )
+    st.caption("示例：" + " ｜ ".join(nl2cypher.EXAMPLES[:3]) + " …… 更多问法见下方折叠区。")
     st.text_area(
         "用一句话描述查询目标",
         key="nl_goal",
@@ -284,19 +298,27 @@ def render(client, cfg: dict) -> None:
     df: pd.DataFrame = stored["df"]
     response = stored.get("response")
     figure = stored.get("figure")
+    meta = stored.get("meta") or {}
 
     st.success(f"识别意图：{result['intent']} · {result['explain']}")
+    if meta.get("top_account"):
+        top_row = meta.get("top_row") or {}
+        st.info(
+            f"已自动选中账户 **{meta['top_account']}**"
+            f"（转账总金额 {float(top_row.get('total_amount') or 0):,.2f}，"
+            f"交易 {int(top_row.get('txn_count') or 0)} 笔），下面绘制它的资金关系图。"
+        )
+
     if result.get("algorithm") in ("rings", "suspects"):
         st.caption("说明：该目标由平台内置图算法（环检测 / 规则并集）完成，不是单条 Cypher。")
     else:
-        st.markdown("**生成的只读 Cypher**")
-        st.code(result["cypher"], language="cypher")
+        st.markdown("**生成的只读 Cypher（可直接复制到 Neo4j Browser 执行）**")
+        st.code(result.get("literal") or result["cypher"], language="cypher")
         if result.get("params"):
-            st.caption("参数：" + "，".join(f"{key}={value}" for key, value in result["params"].items()))
-        if result.get("literal"):
-            with st.expander("复制到 Neo4j Browser 直接执行（参数已内联，不需要 :param）", expanded=False):
-                st.code(result["literal"], language="cypher")
-                st.caption("直接粘贴到 Neo4j Browser 的查询框运行即可，不会报 ParameterMissing。")
+            with st.expander("查看平台执行版（参数化，$limit 等）", expanded=False):
+                st.code(result["cypher"], language="cypher")
+                st.caption("参数：" + "，".join(f"{key}={value}" for key, value in result["params"].items()))
+                st.caption("上面默认展示的是参数已内联版本，复制到 Neo4j Browser 直接运行不会报 ParameterMissing。")
 
     if response is not None:
         st.caption(
@@ -313,6 +335,8 @@ def render(client, cfg: dict) -> None:
                 "图谱示意：采样展示交易最活跃的账户及其邻居（只读查询）；"
                 "要聚焦具体账户，输入“画出 ACC_01446 的关系图”。"
             )
+        elif result.get("intent") == "graph_top_account":
+            st.caption("自动选中转账总金额最高的账户，绘制其 1 跳资金关系图（中心账户 + 上下游）。")
         else:
             st.caption("账户 1 跳资金图：中心账户 + 上游/下游，边上的数字为累计金额，悬停查看时间。")
         with st.expander(f"查看边数据（{len(df)} 条）与 CSV", expanded=False):

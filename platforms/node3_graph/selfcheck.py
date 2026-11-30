@@ -153,13 +153,18 @@ def main() -> int:
         def _nl2cypher_graph():
             sample = nl2cypher.translate("绘制账户图谱")
             account = nl2cypher.translate("画出 ACC_00001 的关系图")
+            top = nl2cypher.translate("找个转账金额最多的账户，绘制金额图谱")
             if not sample["ok"] or sample["intent"] != "graph_sample":
                 return False, "未识别“绘制账户图谱”"
             if not account["ok"] or account["intent"] != "graph_account":
                 return False, "未识别“画出 ACC_00001 的关系图”"
-            assert_readonly(sample["literal"])
-            assert_readonly(account["literal"])
-            return True, "绘制图谱类问法生成关系图 + 可内联 Cypher"
+            if not top["ok"] or top["intent"] != "graph_top_account":
+                return False, "未识别“金额最多的账户 + 画图”组合问法"
+            for item in (sample, account, top):
+                assert_readonly(item["literal"])
+                if "$" in item["literal"]:
+                    return False, f"内联 Cypher 仍含参数：{item['intent']}"
+            return True, "绘制图谱三类问法均生成关系图 + 可直接执行的内联 Cypher"
 
         check("自然语言 → 绘制图谱", _nl2cypher_graph)
 
