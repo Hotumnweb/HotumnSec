@@ -150,6 +150,29 @@ def main() -> int:
 
         check("自然语言无法识别时提示", _nl2cypher_reject)
 
+        def _nl2cypher_graph():
+            sample = nl2cypher.translate("绘制账户图谱")
+            account = nl2cypher.translate("画出 ACC_00001 的关系图")
+            if not sample["ok"] or sample["intent"] != "graph_sample":
+                return False, "未识别“绘制账户图谱”"
+            if not account["ok"] or account["intent"] != "graph_account":
+                return False, "未识别“画出 ACC_00001 的关系图”"
+            assert_readonly(sample["literal"])
+            assert_readonly(account["literal"])
+            return True, "绘制图谱类问法生成关系图 + 可内联 Cypher"
+
+        check("自然语言 → 绘制图谱", _nl2cypher_graph)
+
+        def _nl2cypher_literal():
+            result = nl2cypher.translate("金额大于 1000 的转账")
+            literal = result["literal"]
+            if "$" in literal:
+                return False, f"仍有未内联参数：{literal[:80]}"
+            response = client.run(literal, {})
+            return True, f"参数已内联并可独立执行，返回 {len(response['rows'])} 行"
+
+        check("Cypher 参数内联（可直接粘贴 Neo4j Browser）", _nl2cypher_literal)
+
         # 只读守卫
         def _reject_create():
             try:

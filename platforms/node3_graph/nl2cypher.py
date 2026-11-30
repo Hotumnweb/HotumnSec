@@ -37,6 +37,8 @@ EXAMPLES = [
     "找出快进快出账户",
     "找出环形转账链",
     "有哪些高风险账户",
+    "绘制账户图谱",
+    "画出 ACC_01446 的关系图",
     "列出所有账户",
 ]
 
@@ -188,6 +190,7 @@ def _result(
         "ok": True,
         "intent": intent,
         "cypher": cypher,
+        "literal": render_literal(cypher, params),
         "params": params,
         "explain": explain,
         "algorithm": algorithm,
@@ -197,6 +200,42 @@ def _result(
 
 def _fail(explain: str) -> dict:
     return {"ok": False, "intent": "help", "explain": explain, "cypher": "", "params": {}, "algorithm": None}
+
+
+def render_literal(cypher: str, params: dict) -> str:
+    """把 $param 参数内联成字面量，生成可直接粘贴到 Neo4j Browser 执行的 Cypher。
+
+    例：``datetime($start)`` -> ``datetime('2025-03-01T00:00:00')``；
+         ``LIMIT $limit`` -> ``LIMIT 200``；``{id: $account}`` -> ``{id: 'ACC_01446'}``。
+    """
+    text = cypher
+    if not params:
+        return text
+
+    def _datetime_replacement(match: re.Match) -> str:
+        name = match.group(1)
+        if name in params:
+            return f"datetime('{params[name]}')"
+        return match.group(0)
+
+    text = re.sub(r"datetime\(\$([A-Za-z_][A-Za-z0-9_]*)\)", _datetime_replacement, text)
+
+    def _value_replacement(match: re.Match) -> str:
+        name = match.group(1)
+        if name not in params:
+            return match.group(0)
+        value = params[name]
+        if isinstance(value, bool):
+            return "true" if value else "false"
+        if value is None:
+            return "null"
+        if isinstance(value, (int, float)):
+            return str(value)
+        escaped = str(value).replace("\\", "\\\\").replace("'", "\\'")
+        return f"'{escaped}'"
+
+    return re.sub(r"\$([A-Za-z_][A-Za-z0-9_]*)", _value_replacement, text)
+
 
 
 def translate(goal: str, limit: int = DEFAULT_LIMIT) -> dict:
@@ -268,7 +307,36 @@ def translate(goal: str, limit: int = DEFAULT_LIMIT) -> dict:
             algorithm="suspects",
         )
 
-    # ---------------- 6) 指定账户相关 ----------------
+    # ---------------- 6) 绘制图谱（可视化） ----------------
+    if re.search(r"绘制|画出|画一下|可视化|关系图|网络图|节点图|图谱", text):
+        if account:
+            cypher = (
+                "MATCH (a:Account {id: $account})-[r:TRANSFER]-(b:Account) "
+                "RETURN startNode(r).id AS src, endNode(r).id AS dst, r.amount AS amount, r.time AS time "
+                "ORDER BY r.time DESC LIMIT $limit"
+            )
+            return _result(
+                "graph_account",
+                cypher,
+                {"account": account, "limit": 200},
+                f"绘制账户 {account} 的 1 跳资金关系图（中心账户 + 上下游）",
+                algorithm="subgraph",
+            )
+        cypher = (
+            "MATCH (a:Account) WITH a, coalesce(a.tx_count, 0) AS tx ORDER BY tx DESC LIMIT $node_limit "
+            "MATCH (a)-[r:TRANSFER]-(b:Account) "
+            "RETURN startNode(r).id AS src, endNode(r).id AS dst, r.amount AS amount, r.time AS time "
+            "LIMIT $edge_limit"
+        )
+        return _result(
+            "graph_sample",
+            cypher,
+            {"node_limit": 15, "edge_limit": 80},
+            "绘制图谱示意：取交易最活跃的 15 个账户及其邻居（最多 80 条边）",
+            algorithm="subgraph",
+        )
+
+    # ---------------- 7) 指定账户相关 ----------------
     if account:
         if re.search(r"多少笔|几笔|总金额|合计|汇总|统计|总额", text):
             extra = where_sql()
