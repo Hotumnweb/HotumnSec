@@ -42,9 +42,9 @@ stageRoot.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(0x031019, 0.013);
 const camera = new THREE.PerspectiveCamera(39, innerWidth / innerHeight, 0.1, 160);
-camera.position.set(16.5, 13.5, 25.0);
+camera.position.set(13.8, 10.8, 22.0);
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(0, 3.4, 0);
+controls.target.set(0, 3.2, 0);
 controls.enableDamping = true;
 controls.dampingFactor = 0.055;
 controls.minDistance = 12;
@@ -60,6 +60,31 @@ composer.addPass(new RenderPass(scene, camera));
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.3, 0.46, 0.92);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
+
+// ---------------------------------------------------------------------------
+// procedural environment for PBR reflections
+// ---------------------------------------------------------------------------
+const pmrem = new THREE.PMREMGenerator(renderer);
+const envScene = new THREE.Scene();
+envScene.background = new THREE.Color(0x02070d);
+const envShell = new THREE.Mesh(
+  new THREE.SphereGeometry(20, 24, 16),
+  new THREE.MeshBasicMaterial({ color: 0x020b12, side: THREE.BackSide })
+);
+envScene.add(envShell);
+const envPanel = (x, y, z, sx, sy, color, intensity) => {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(sx, sy), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }));
+  m.position.set(x, y, z);
+  m.lookAt(0, 0, 0);
+  m.material.color.multiplyScalar(intensity);
+  envScene.add(m);
+};
+envPanel(0, 8, 0, 14, 6, 0xd9f5ff, 1.0);
+envPanel(-9, 3, -8, 8, 3, 0x2d8fa8, 0.8);
+envPanel(9, 3, -8, 8, 3, 0xf0b45a, 0.55);
+envPanel(0, 1, 14, 16, 2, 0x1b5a70, 0.4);
+scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+scene.environmentIntensity = 0.65;
 
 // ---------------------------------------------------------------------------
 // hall atmosphere
@@ -616,8 +641,8 @@ ui.play.addEventListener("click", () => {
   stageStart = performance.now();
 });
 ui.reset.addEventListener("click", () => {
-  camera.position.set(16.5, 13.5, 25.0);
-  controls.target.set(0, 3.4, 0);
+  camera.position.set(13.8, 10.8, 22.0);
+  controls.target.set(0, 3.2, 0);
   controls.update();
 });
 ui.full.addEventListener("click", () => {
@@ -697,3 +722,4 @@ addEventListener("resize", () => {
   bloom.resolution.set(innerWidth, innerHeight);
   updateLabels();
 });
+
