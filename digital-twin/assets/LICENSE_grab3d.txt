@@ -1,8 +1,0 @@
-﻿Grab3D assets used in this project:
-- server-rack.glb
-- control-console.glb
-- graphics-card.glb
-- holo-map-table.glb
-
-Source: https://grab3d.com/
-License: CC0 1.0 Universal (public domain), free for personal and commercial use, no attribution required.
