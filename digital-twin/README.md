@@ -28,6 +28,14 @@ python -m http.server 8600 --bind 127.0.0.1
 
 然后打开 `http://127.0.0.1:8600`。
 
+本机预览：
+
+- `preview-stage3.png`：图谱写入阶段
+- `preview-stage5.png`：AI 研判阶段
+- `preview-tour.mp4`：自动巡演片段
+
+> 本机没有 Blender，本版走 Three.js 程序化数字孪生；不是 Blender 渲染。
+
 ---
 
 ## 2. 操作
