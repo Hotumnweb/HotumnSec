@@ -43,10 +43,10 @@ const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(0x031019, 0.011);
 
 const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.1, 160);
-camera.position.set(18, 13, 25);
+camera.position.set(18, 12, 24);
 
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(0, 4.8, 0);
+controls.target.set(0, 4.0, 0);
 controls.enableDamping = true;
 controls.dampingFactor = 0.055;
 controls.minDistance = 14;
@@ -670,6 +670,90 @@ for (let i = 0; i < 4; i++) {
   flowSegments.push({ tube, arrows, packets, index: i });
 }
 
+// ---------------------------------------------------------------------------
+// data conveyor / factory gantry — physical data line, no buildings
+// ---------------------------------------------------------------------------
+const beltPoints = [
+  new THREE.Vector3(-11.5, 0.62, 4.6),
+  new THREE.Vector3(-8.8, 0.62, 3.0),
+  new THREE.Vector3(-6.0, 0.62, 1.6),
+  new THREE.Vector3(-3.0, 0.62, 0.8),
+  new THREE.Vector3(0, 0.62, 0),
+  new THREE.Vector3(3.0, 0.62, 0.8),
+  new THREE.Vector3(6.0, 0.62, 1.6),
+  new THREE.Vector3(8.8, 0.62, 3.0),
+  new THREE.Vector3(11.5, 0.62, 4.6),
+];
+const beltCurve = new THREE.CatmullRomCurve3(beltPoints, false, "catmullrom", 0.35);
+const belt = new THREE.Mesh(
+  new THREE.TubeGeometry(beltCurve, 180, 0.34, 8, false),
+  new THREE.MeshStandardMaterial({ color: 0x0a1822, metalness: 0.78, roughness: 0.32 })
+);
+belt.castShadow = true;
+belt.receiveShadow = true;
+scene.add(belt);
+const beltLine = new THREE.Mesh(
+  new THREE.TubeGeometry(beltCurve, 180, 0.015, 6, false),
+  new THREE.MeshBasicMaterial({ color: C.cyan, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending })
+);
+beltLine.position.y = 0.035;
+scene.add(beltLine);
+// conveyor support struts
+for (let i = 0; i < 18; i++) {
+  const u = (i + 0.5) / 18;
+  const p = beltCurve.getPointAt(u);
+  const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.55, 0.08), new THREE.MeshStandardMaterial({ color: 0x08141d, metalness: 0.8, roughness: 0.3 }));
+  leg.position.set(p.x, 0.3, p.z);
+  scene.add(leg);
+  const glow = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.03), new THREE.MeshBasicMaterial({ color: C.cyan }));
+  glow.position.set(p.x, 0.62, p.z);
+  scene.add(glow);
+}
+// data crates on the conveyor
+const crates = [];
+for (let i = 0; i < 22; i++) {
+  const color = [C.cyan, C.blue, C.green, C.amber][i % 4];
+  const crate = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.2, 0.28), new THREE.MeshStandardMaterial({
+    color: 0x07121b, metalness: 0.6, roughness: 0.35, emissive: color, emissiveIntensity: 0.45,
+  }));
+  crate.userData = { off: i / 22, speed: 0.025 + Math.random() * 0.012, color };
+  scene.add(crate);
+  crates.push(crate);
+}
+// overhead gantry frames
+for (let i = 0; i < 5; i++) {
+  const x = -12 + i * 6;
+  const g = new THREE.Group();
+  for (const z of [-3.8, 3.8]) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 6.8, 0.12), new THREE.MeshStandardMaterial({ color: 0x07131c, metalness: 0.85, roughness: 0.3 }));
+    post.position.set(x, 3.4, z);
+    g.add(post);
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(0.035, 5.8, 0.035), new THREE.MeshBasicMaterial({ color: C.cyan, transparent: true, opacity: 0.35 }));
+    strip.position.set(x + 0.07, 3.4, z);
+    g.add(strip);
+  }
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 7.8), new THREE.MeshStandardMaterial({ color: 0x07131c, metalness: 0.85, roughness: 0.3 }));
+  beam.position.set(x, 6.8, 0);
+  g.add(beam);
+  const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.05, 2.2), new THREE.MeshBasicMaterial({ color: C.cyan, transparent: true, opacity: 0.8 }));
+  lamp.position.set(x, 6.65, 0);
+  g.add(lamp);
+  scene.add(g);
+}
+// background server racks: depth, not walls
+for (let i = 0; i < 8; i++) {
+  const rack = model(rackGltf, 1.9, 0.45);
+  rack.position.set(-12 + i * 3.4, 0, -7.0);
+  scene.add(rack);
+}
+// pipes along the back of the stage
+for (const z of [-5.2, -6.2]) {
+  const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 26, 8), new THREE.MeshStandardMaterial({ color: 0x0a1e27, metalness: 0.8, roughness: 0.35 }));
+  pipe.rotation.z = Math.PI / 2;
+  pipe.position.set(0, 0.65, z);
+  scene.add(pipe);
+}
+
 // floating shards / dust around stage
 const shards = [];
 for (let i = 0; i < 60; i++) {
@@ -766,8 +850,8 @@ ui.play.addEventListener("click", () => {
   stageStart = performance.now();
 });
 ui.reset.addEventListener("click", () => {
-  camera.position.set(18, 13, 25);
-  controls.target.set(0, 4.8, 0);
+  camera.position.set(18, 12, 24);
+  controls.target.set(0, 4.0, 0);
   controls.update();
 });
 ui.full.addEventListener("click", () => {
@@ -802,6 +886,12 @@ function animate() {
   const stage = stages[stageIndex];
   ui.progressFill.style.width = `${Math.min((performance.now() - stageStart) / STAGE_MS, 1) * 100}%`;
 
+  for (const crate of crates) {
+    const u = (crate.userData.off + time * crate.userData.speed) % 1;
+    const pos = beltCurve.getPointAt(u);
+    crate.position.set(pos.x, 0.86, pos.z);
+    crate.rotation.y = time * 0.8 + crate.userData.off * 6.0;
+  }
   for (const p of flowPackets) {
     const u = (p.userData.offset + time * p.userData.speed) % 1;
     p.position.copy(p.userData.curve.getPointAt(u));
@@ -873,6 +963,8 @@ addEventListener("resize", () => {
   bloom.resolution.set(innerWidth, innerHeight);
   updateLabels();
 });
+
+
 
 
 
