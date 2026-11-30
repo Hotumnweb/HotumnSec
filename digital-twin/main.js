@@ -43,10 +43,10 @@ const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(0x031019, 0.011);
 
 const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.1, 160);
-camera.position.set(21, 15, 29);
+camera.position.set(18, 13, 25);
 
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(0, 5.0, 0);
+controls.target.set(0, 4.8, 0);
 controls.enableDamping = true;
 controls.dampingFactor = 0.055;
 controls.minDistance = 14;
@@ -230,8 +230,8 @@ const holoPanels = [];
 for (let i = 0; i < 6; i++) {
   const a = (i / 6) * Math.PI * 2 + 0.25;
   const tex = panelTexture(i % 2 === 0 ? "NEO4J / GRAPH" : "TASK / EVIDENCE", i % 2 === 0 ? "#3de6d1" : "#f4b84e");
-  const panel = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.62), new THREE.MeshBasicMaterial({
-    map: tex, transparent: true, opacity: 0.38, side: THREE.DoubleSide, depthWrite: false,
+  const panel = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 2.1), new THREE.MeshBasicMaterial({
+    map: tex, transparent: true, opacity: 0.52, side: THREE.DoubleSide, depthWrite: false,
   }));
   panel.position.set(Math.cos(a) * 14.7, 3.3 + (i % 2) * 0.7, Math.sin(a) * 14.7);
   panel.rotation.y = -a + Math.PI / 2;
@@ -394,6 +394,65 @@ orbit.add(halo1);
 const halo2 = ringMesh(3.0, 0.01, C.cyan, 0.32);
 halo2.rotation.x = Math.PI / 3;
 orbit.add(halo2);
+
+// holographic containment cage around the graph
+const cage = new THREE.Mesh(
+  new THREE.IcosahedronGeometry(4.35, 1),
+  new THREE.MeshBasicMaterial({
+    color: C.green, wireframe: true, transparent: true, opacity: 0.075,
+    blending: THREE.AdditiveBlending, depthWrite: false,
+  })
+);
+graphRoot.add(cage);
+const orbitRingA = new THREE.Mesh(new THREE.TorusGeometry(4.4, 0.012, 6, 120), new THREE.MeshBasicMaterial({
+  color: C.cyan, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending,
+}));
+orbitRingA.rotation.x = Math.PI / 2.6;
+graphRoot.add(orbitRingA);
+const orbitRingB = new THREE.Mesh(new THREE.TorusGeometry(4.1, 0.008, 6, 120), new THREE.MeshBasicMaterial({
+  color: C.amber, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending,
+}));
+orbitRingB.rotation.x = Math.PI / 1.6;
+orbitRingB.rotation.z = 0.5;
+graphRoot.add(orbitRingB);
+
+// giant architectural ring behind the stage — gives the scene a tech-altar silhouette
+const grandRing = new THREE.Mesh(new THREE.TorusGeometry(9.2, 0.028, 8, 180), new THREE.MeshBasicMaterial({
+  color: 0x247d93, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending,
+}));
+grandRing.position.set(0, 6.2, -1.4);
+grandRing.rotation.x = Math.PI * 0.02;
+scene.add(grandRing);
+const grandRing2 = new THREE.Mesh(new THREE.TorusGeometry(8.4, 0.012, 8, 180), new THREE.MeshBasicMaterial({
+  color: C.cyan, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending,
+}));
+grandRing2.position.set(0, 6.2, -1.4);
+grandRing2.rotation.z = 0.35;
+scene.add(grandRing2);
+
+// station arches: sci-fi frames, not buildings
+function stationArch(x, z, color, radius = 2.5) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  const arch = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.035, 8, 80), new THREE.MeshBasicMaterial({
+    color, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending,
+  }));
+  arch.position.y = 2.2;
+  arch.rotation.x = 0;
+  g.add(arch);
+  const sideA = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.9, 6), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55 }));
+  sideA.position.set(-radius, 1.0, 0);
+  g.add(sideA);
+  const sideB = sideA.clone();
+  sideB.position.x = radius;
+  g.add(sideB);
+  scene.add(g);
+}
+stationArch(-11.5, 4.6, C.cyan);
+stationArch(-6.0, 1.6, C.blue);
+stationArch(6.0, 1.6, C.amber);
+stationArch(11.5, 4.6, C.red);
+
 const coreLight = new THREE.PointLight(C.green, 1.2, 12, 2);
 coreLight.position.set(0, 6.4, 0);
 scene.add(coreLight);
@@ -543,10 +602,10 @@ archiveDefs.forEach(([title, color, lines]) => {
 });
 const archiveCards = [];
 archiveDefs.forEach(([title, color], i) => {
-  const card = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 1.02), new THREE.MeshBasicMaterial({
+  const card = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.3), new THREE.MeshBasicMaterial({
     map: archiveTextures[i], transparent: true, opacity: 0.96, side: THREE.DoubleSide,
   }));
-  card.position.set(i % 2 === 0 ? -0.9 : 0.9, i < 2 ? 1.55 : 2.75, 0.2);
+  card.position.set(i % 2 === 0 ? -1.15 : 1.15, i < 2 ? 1.55 : 2.9, 0.2);
   archive.add(card);
   archiveCards.push(card);
 });
@@ -707,8 +766,8 @@ ui.play.addEventListener("click", () => {
   stageStart = performance.now();
 });
 ui.reset.addEventListener("click", () => {
-  camera.position.set(21, 15, 29);
-  controls.target.set(0, 5.0, 0);
+  camera.position.set(18, 13, 25);
+  controls.target.set(0, 4.8, 0);
   controls.update();
 });
 ui.full.addEventListener("click", () => {
@@ -758,6 +817,11 @@ function animate() {
   });
 
   orbit.rotation.y += dt * 0.12;
+  cage.rotation.y -= dt * 0.04;
+  orbitRingA.rotation.z += dt * 0.05;
+  orbitRingB.rotation.z -= dt * 0.035;
+  grandRing.rotation.z += dt * 0.01;
+  grandRing2.rotation.z -= dt * 0.012;
   halo1.rotation.z += dt * 0.05;
   halo2.rotation.z -= dt * 0.025;
   archiveCards.forEach((c, i) => { c.position.y = (i < 2 ? 1.55 : 2.75) + Math.sin(time * 1.1 + i) * 0.03; });
@@ -809,6 +873,8 @@ addEventListener("resize", () => {
   bloom.resolution.set(innerWidth, innerHeight);
   updateLabels();
 });
+
+
 
 
 
