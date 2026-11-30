@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>警链智析 · 资金穿透数字孪生</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="stage" aria-label="三平台资金穿透数字孪生 3D 场景"></div>
+
+  <div id="overlay">
+    <header class="hud-top">
+      <div class="kicker">CASE FLOW DIGITAL TWIN / 2026</div>
+      <h1>警链智析 <span>· 资金穿透数字孪生</span></h1>
+      <p class="subtitle">三台电脑 · 三个平台 · 一条可复核的证据链</p>
+      <div class="hero-chips">
+        <span class="chip green">NODE1 总控 · 8501</span>
+        <span class="chip green">NODE2 算力 · 8502</span>
+        <span class="chip green">NODE3 图数据 · 8503</span>
+        <span class="chip hot">42,175 条 · 3,492 账户</span>
+      </div>
+    </header>
+
+    <aside class="telemetry">
+      <div class="panel-head">
+        <span>任务遥测 / TELEMETRY</span>
+        <span class="live">LIVE</span>
+      </div>
+      <div class="metric-grid">
+        <div class="metric">
+          <div class="label">原始流水</div>
+          <div class="value">42,175<em>ROW</em></div>
+        </div>
+        <div class="metric">
+          <div class="label">图账户</div>
+          <div class="value">3,492<em>NODE</em></div>
+        </div>
+        <div class="metric">
+          <div class="label">转账边</div>
+          <div class="value">42,175<em>EDGE</em></div>
+        </div>
+        <div class="metric hot">
+          <div class="label">可疑账户</div>
+          <div class="value">93<em>SUSPECT</em></div>
+        </div>
+        <div class="metric green">
+          <div class="label">归集 / 环链 / 快进快出</div>
+          <div class="value">10 / 12 / 37</div>
+        </div>
+        <div class="metric">
+          <div class="label">强 / 辅助证据</div>
+          <div class="value">61 / 32</div>
+        </div>
+      </div>
+      <div class="node-detail">
+        <div class="detail-label">当前聚焦 / FOCUS</div>
+        <div class="detail-title" id="detail-title">三平台协同总览</div>
+        <div class="detail-text" id="detail-text">点击 3D 节点，查看该平台在数据链中的职责与产出。</div>
+      </div>
+    </aside>
+
+    <div class="legend">
+      <div><b>拖拽</b> 旋转视角 · <b>滚轮</b> 缩放 · <b>点击节点</b> 查看职责</div>
+      <div><b>青色光点</b> 数据包 · <b>金色</b> 当前阶段</div>
+    </div>
+
+    <div class="stage-panel">
+      <div class="stage-kicker" id="stage-kicker">STAGE 01 / SOURCE</div>
+      <div class="stage-title" id="stage-title">原始流水接入</div>
+      <div class="stage-desc" id="stage-desc">42,175 条银行流水进入总控，开始字段解析、去重与归一。</div>
+    </div>
+
+    <div class="controls">
+      <button class="btn" id="btn-play" type="button">暂停</button>
+      <button class="btn" id="btn-reset" type="button">重置视角</button>
+    </div>
+
+    <nav class="stagebar" aria-label="数据流程阶段">
+      <button class="stage-item active" data-stage="0" type="button">
+        <span class="num">01 / SOURCE</span>原始流水
+      </button>
+      <button class="stage-item" data-stage="1" type="button">
+        <span class="num">02 / PARSE</span>解析归一
+      </button>
+      <button class="stage-item" data-stage="2" type="button">
+        <span class="num">03 / GRAPH</span>图谱写入
+      </button>
+      <button class="stage-item" data-stage="3" type="button">
+        <span class="num">04 / RULES</span>规则分析
+      </button>
+      <button class="stage-item" data-stage="4" type="button">
+        <span class="num">05 / REPORT</span>AI 研判
+      </button>
+      <button class="stage-item" data-stage="5" type="button">
+        <span class="num">06 / ARCHIVE</span>证据归档
+      </button>
+    </nav>
+
+    <div class="source-note">DIGITAL TWIN · 数据流为赛前联调口径，现场任务以平台实际结果为准</div>
+  </div>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
