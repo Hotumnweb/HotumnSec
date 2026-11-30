@@ -1,0 +1,16 @@
+{
+  "name": "digital-twin",
+  "version": "1.0.0",
+  "description": "> 三台电脑 · 三个平台 · 一条可复核的证据链   > 第一版：基于项目成熟端到端 3D 流程场景的浏览器数字孪生",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "three": "^0.180.0"
+  }
+}
