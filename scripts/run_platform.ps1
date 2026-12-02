@@ -7,6 +7,7 @@ $ProjectRoot = Split-Path -Parent $PSScriptRoot
 Set-Location $ProjectRoot
 
 $Streamlit = "C:\Users\Hotumn\.conda\envs\fraud_agent\Scripts\streamlit.exe"
+$BindAddress = "192.168.10.1"
 $SupLog = Join-Path $env:TEMP "jinglianzhixi-platform.supervisor.log"
 $OutLog = Join-Path $env:TEMP "jinglianzhixi-platform.out.log"
 $ErrLog = Join-Path $env:TEMP "jinglianzhixi-platform.err.log"
@@ -17,11 +18,11 @@ function Write-Log([string]$Message) {
     Write-Host $line
 }
 
-function Test-Listening([int]$TargetPort) {
+function Test-Listening([string]$TargetAddress, [int]$TargetPort) {
     $client = $null
     try {
         $client = New-Object System.Net.Sockets.TcpClient
-        $client.Connect("127.0.0.1", $TargetPort)
+        $client.Connect($TargetAddress, $TargetPort)
         return $true
     } catch {
         return $false
@@ -41,7 +42,7 @@ while ($true) {
         -ArgumentList @(
             "run", "app.py",
             "--server.port", "$Port",
-            "--server.address", "0.0.0.0",
+            "--server.address", "$BindAddress",
             "--server.headless", "true",
             "--server.runOnSave", "false"
         ) `
@@ -63,7 +64,7 @@ while ($true) {
 
         # Give the server time to bind; after that require a real listening socket.
         if (((Get-Date) - $lastCheck).TotalSeconds -ge 15) {
-            if (Test-Listening -TargetPort $Port) {
+            if (Test-Listening -TargetAddress $BindAddress -TargetPort $Port) {
                 $unhealthy = 0
             } else {
                 $unhealthy += 1
