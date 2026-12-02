@@ -96,7 +96,7 @@ def render() -> None:
             url = st.text_input(
                 "ollama_base_url",
                 value=cfg["ollama_base_url"],
-                help="本机为 http://127.0.0.1:11434；Node1 调用本机时用 http://192.168.0.200:11434。",
+                help="本机为 http://127.0.0.1:11434；Node1 调用本机时用内网 http://192.168.20.1:11434（旧 0 网段为 192.168.0.200）。",
             )
             model = st.text_input(
                 "model",
@@ -266,7 +266,8 @@ def render() -> None:
         st.markdown(
             theme.note(
                 "本平台不会把配置写回 Node1 的 .env，也不会改 Node1 的任何文件；"
-                "Node1 要调用本机模型时，用它自己的 .env 指向 http://192.168.0.200:11434。",
+                "Node1 要调用本机模型时，用它自己的 .env 指向内网 http://192.168.20.1:11434"
+                "（旧 0 网段为 http://192.168.0.200:11434）。",
                 "ok",
             ),
             unsafe_allow_html=True,

@@ -88,10 +88,14 @@ cd D:\jlzx_node2\repo\platforms\node2_compute
 python -m streamlit run app.py --server.port 8502 --server.address 0.0.0.0 --server.headless true
 ```
 
-打开 <http://127.0.0.1:8502>；局域网地址为 `http://192.168.0.200:8502`。
+打开 <http://192.168.20.1:8502>（内网地址）；本机调试也可用 <http://127.0.0.1:8502>。
 
-> 启动日志里的 `External URL`（如 `http://116.176.x.x:8502`）是 Streamlit 探测到的公网出口 IP，
-> 需要路由器端口映射才可达，赛场演示**忽略即可**；不要为此开放公网端口。
+> 平台已在 `.streamlit/config.toml` 固定 `browser.serverAddress = "192.168.20.1"`，
+> 启动只显示内网 URL，不再显示 `External URL`（公网出口地址）。练习时不需要外网。
+>
+> 地址现状：Node2 内网 `192.168.20.1`（以太网）；Node1 仍是 `192.168.0.199`（WLAN），
+> 所以共享路径保持 `\\192.168.0.199\JingLianShare`。如果 Node1 也接入 20 网段，
+> 在配置页把 `NODE1_SHARE` 覆盖成新的 `\\192.168.20.x\JingLianShare` 即可。
 
 ---
 
@@ -195,7 +199,7 @@ New-SmbShare -Name "JingLianShare" -Path "E:\JingLianZhiXi_MultiAgent_FundTrace"
 
 # 3) 只放行 Node2 的 445
 New-NetFirewallRule -DisplayName "JingLianShare SMB from Node2" `
-  -Direction Inbound -Protocol TCP -LocalPort 445 -RemoteAddress 192.168.0.200 -Action Allow
+  -Direction Inbound -Protocol TCP -LocalPort 445 -RemoteAddress 192.168.0.200,192.168.20.1 -Action Allow
 ```
 
 Node2 侧（与运行平台同一个 Windows 用户）：
@@ -289,7 +293,7 @@ python scripts\ui_smoke.py
 
 | 验收项 | 实现位置 | 自测方式 |
 | --- | --- | --- |
-| 8502 可访问 | `app.py` / `.streamlit/config.toml` | `curl http://127.0.0.1:8502/_stcore/health` |
+| 8502 可访问 | `app.py` / `.streamlit/config.toml` | `curl http://192.168.20.1:8502/_stcore/health` |
 | 可读取本机 Ollama | 配置页、GPU 页 | `scripts/selftest.py` 第 2 步 |
 | GPU 检测真实 | `gpu_probe.py` | `scripts/selftest.py` 第 3 步 |
 | Node1 真实任务/证据 | `node1_reader.py`、任务页 | `Test-Path \\192.168.0.199\JingLianShare\runtime\tasks` |
