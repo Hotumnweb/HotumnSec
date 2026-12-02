@@ -16,6 +16,8 @@ set "NEO4J_START=E:\neo4j\start-neo4j.bat"
 set "BROWSER_DIR=E:\neo4j\neo4j-community-5.26.33\web\browser"
 set "PLATFORM_URL=http://127.0.0.1:8503"
 set "NEO4J_URL=http://127.0.0.1:7474"
+set "LAN_IP=127.0.0.1"
+for /f "delims=" %%i in ('powershell -NoProfile -ExecutionPolicy Bypass -File "%PLATFORM_DIR%\lan_ip.ps1"') do set "LAN_IP=%%i"
 cd /d "%PLATFORM_DIR%" 2>nul
 
 echo.
@@ -62,7 +64,9 @@ echo  ------------------------------------------------------------
 echo   Platform   : %PLATFORM_URL%
 echo   Neo4j UI   : %NEO4J_URL%   (user: neo4j)
 echo   Bolt       : bolt://127.0.0.1:7687
-echo   LAN        : http://192.168.0.198:8503
+echo   LAN        : http://%LAN_IP%:8503
+echo   LAN Bolt   : bolt://%LAN_IP%:7687
+echo   LAN Neo4j  : http://%LAN_IP%:7474
 echo  ------------------------------------------------------------
 echo   Ready. Open the pages manually in your browser:
 echo     Platform : %PLATFORM_URL%

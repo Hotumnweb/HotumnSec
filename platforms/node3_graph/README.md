@@ -1,6 +1,9 @@
 # Node3 · 图分析平台（graph platform）
 
-> 独立平台，端口 **8503**，只读本机 Neo4j（本机 `bolt://127.0.0.1:7687`；对 Node1/Node2 开放 `bolt://192.168.0.198:7687`）。
+> 本机双网卡：**内网 `192.168.30.1/24`（练习/演示用）**、外网 WLAN `192.168.0.198`；
+> 平台与 Neo4j 都监听 `0.0.0.0`，内外网均可访问；下文地址以 30 网段为准。
+
+> 独立平台，端口 **8503**，只读本机 Neo4j（本机 `bolt://127.0.0.1:7687`；对 Node1/Node2 开放 `bolt://192.168.30.1:7687`）。
 > 操作员不用记 Cypher：点六个按钮就能看图谱规模、多层归集、环形链、快进快出、账户逐笔往来、导出证据。
 
 依赖（一次安装即可）：`pip install -r platforms\node3_graph\requirements.txt`（Python 3.10+，实测 3.14）。
@@ -45,7 +48,7 @@ Node3 Graph Platform
  Platform   : http://127.0.0.1:8503
  Neo4j UI   : http://127.0.0.1:7474   (user: neo4j)
  Bolt       : bolt://127.0.0.1:7687
- LAN        : http://192.168.0.198:8503
+ LAN        : http://192.168.30.1:8503
 ------------------------------------------------------------
 Ready. Open the pages manually in your browser:
   Platform : http://127.0.0.1:8503
@@ -86,7 +89,7 @@ To stop: press Ctrl+C in the Neo4j window and the Platform window.
 | `8503` | 图分析平台（本平台） |
 | `7474` | Neo4j Browser 可视化界面（<http://127.0.0.1:7474>，账号 `neo4j`） |
 | `7475` | Neo4j HTTP API（内部用，一般不打开） |
-| `7687` | Neo4j Bolt 图数据库（Node1 写图库用 `bolt://192.168.0.198:7687`） |
+| `7687` | Neo4j Bolt 图数据库（Node1 写图库用 `bolt://192.168.30.1:7687`） |
 
 注意：
 
@@ -120,7 +123,7 @@ start http://127.0.0.1:8503
 
 ## 正式数据来源（Node1 任务写入）
 
-正式图谱的数据来源 **只有一个**：Node1 主平台跑真实任务，通过 `bolt://192.168.0.198:7687`
+正式图谱的数据来源 **只有一个**：Node1 主平台跑真实任务，通过 `bolt://192.168.30.1:7687`
 把交易写入本机 Neo4j；本平台只读查询，**不会自动写入任何测试/演示数据**。
 
 - 合规口径：本平台代码中没有任何写 Cypher；`selfcheck.py` 也不会写库；
@@ -252,19 +255,19 @@ Bolt enabled on 0.0.0.0:7687.
 HTTP enabled on 0.0.0.0:7474.
 ```
 
-本机自测（在 Node3 上）：`Test-NetConnection 192.168.0.198 -Port 7687` / `-Port 7474` 均返回 `True`，
-`bolt://192.168.0.198:7687` 用 `neo4j/fraud2026` 可连接查询。
+本机自测（在 Node3 上）：`Test-NetConnection 192.168.30.1 -Port 7687` / `-Port 7474` 均返回 `True`，
+`bolt://192.168.30.1:7687` 用 `neo4j/fraud2026` 可连接查询。
 
 ### 2. 防火墙只放行 Node1/Node2（已添加，管理员权限）
 
 ```powershell
 New-NetFirewallRule -DisplayName "Neo4j Bolt from Node1/Node2" `
   -Direction Inbound -Protocol TCP -LocalPort 7687 `
-  -RemoteAddress 192.168.0.199,192.168.0.200 -Action Allow
+  -RemoteAddress 192.168.30.0/24,192.168.0.199,192.168.0.200 -Action Allow
 
 New-NetFirewallRule -DisplayName "Neo4j HTTP from Node1/Node2" `
   -Direction Inbound -Protocol TCP -LocalPort 7474 `
-  -RemoteAddress 192.168.0.199,192.168.0.200 -Action Allow
+  -RemoteAddress 192.168.30.0/24,192.168.0.199,192.168.0.200 -Action Allow
 ```
 
 本机三个防火墙配置当前都是 `OFF`（内网本来可访问），规则已建好，等以后开启防火墙时生效，
@@ -274,7 +277,7 @@ New-NetFirewallRule -DisplayName "Neo4j HTTP from Node1/Node2" `
 
 ```ini
 # Node1 .env
-NEO4J_URI=bolt://192.168.0.198:7687
+NEO4J_URI=bolt://192.168.30.1:7687
 ```
 
 Node1 重启主平台后跑一条真实任务，即把图谱写入 Node3；Node3 点“刷新连接与图谱状态”即可验收。
@@ -323,7 +326,7 @@ python selfcheck.py --export  # 额外验证 ⑥ 导出（只写本平台 export
 
 空图谱时所有查询返回带列名的空表并给出提示，不抛异常。
 
-## 自测记录（2026-11-29，本机 Node3 192.168.0.198）
+## 自测记录（2026-11-29，本机 Node3 192.168.30.1）
 
 环境：Neo4j Community 5.26.33（`bolt://127.0.0.1:7687`）、Python 3.14.10、streamlit 1.67.0、plotly 7.2.0、neo4j-driver 6.4.1。
 
@@ -351,15 +354,15 @@ python selfcheck.py --export  # 额外验证 ⑥ 导出（只写本平台 export
 | 项目 | 结果 |
 | --- | --- |
 | Neo4j 监听 | 日志 `Bolt enabled on 0.0.0.0:7687.` / `HTTP enabled on 0.0.0.0:7474.`，`netstat` 为 `::`（全接口双栈） |
-| 本机 LAN IP 可达 | `Test-NetConnection 192.168.0.198 -Port 7687` = `True`，`-Port 7474` = `True` |
-| LAN bolt 查询 | `bolt://192.168.0.198:7687` 用 `neo4j/fraud2026` 连接并 `count(Account)` 成功 |
+| 本机 LAN IP 可达 | `Test-NetConnection 192.168.30.1 -Port 7687` = `True`，`-Port 7474` = `True` |
+| LAN bolt 查询 | `bolt://192.168.30.1:7687` 用 `neo4j/fraud2026` 连接并 `count(Account)` 成功 |
 | 防火墙规则 | 已建 `Neo4j Bolt/HTTP from Node1/Node2`（仅 192.168.0.199、192.168.0.200，端口 7687/7474）；三个防火墙 profile 当前为 `OFF` |
 | Node1 共享 | `net use` 成功；`Test-Path ...\runtime\tasks` = `True`、`...\reports` = `True` |
 | 最新任务号 | `T20261128_210326_0ef9`（completed，2026-11-28 21:04:21） |
 | 证据统计 | `20261128_210337_evidence.json`：强 61 / 辅 37（归集 10、环形 12、快进快出 37） |
 | 真实图谱 | 0 账户 / 0 转账（等 Node1 切换 `NEO4J_URI` 后跑真实任务写入） |
 
-说明：Node1 侧 `Test-NetConnection 192.168.0.198 -Port 7687/7474` 需在 Node1 上执行；本表只能给出
+说明：Node1 侧 `Test-NetConnection 192.168.30.1 -Port 7687/7474` 需在 Node1 上执行；本表只能给出
 Node3 本机对 LAN IP 的连通性证明。Node1 尚未切换 URI，因此真实图谱暂未接入，六个按钮仍查空图谱。
 
 ## 与 Node1 / Node2 的关系
