@@ -242,9 +242,52 @@ def translate(goal: str, limit: int = DEFAULT_LIMIT) -> dict:
     """把一句中文目标转换成只读 Cypher；返回 dict（见 ``_result`` / ``_fail``）。"""
     text = _norm(goal)
     if not text:
-        return _fail("请输入要查询的目标，例如：找出转入金额最多的前 10 个账户")
+        return _fail("请输入要查询的目标，例如：统计图谱里各类节点数量")
 
     limit = max(1, min(int(limit), MAX_LIMIT))
+
+    # ---------------- 0) 与业务模型无关的通用问法（换任何数据都能用） ----------------
+    if re.search(r"各类节点|节点类型|标签统计|有哪些(节点)?类型|节点有哪些种类", text):
+        cypher = (
+            "MATCH (n) UNWIND labels(n) AS l "
+            "RETURN l AS label, count(*) AS count ORDER BY count DESC LIMIT 50"
+        )
+        return _result("schema_labels", cypher, {}, "统计各类节点（标签）的数量")
+
+    if re.search(r"各类关系|关系类型|关系统计|有哪些关系类型", text):
+        cypher = (
+            "MATCH ()-[r]->() UNWIND type(r) AS t "
+            "RETURN t AS rel_type, count(*) AS count ORDER BY count DESC LIMIT 50"
+        )
+        return _result("schema_rel_types", cypher, {}, "统计各类关系的数量")
+
+    if re.search(r"节点总数|关系总数|多少(个)?节点|多少条关系|节点和关系", text):
+        cypher = (
+            "MATCH (n) WITH count(n) AS nodes "
+            "MATCH ()-[r]->() RETURN nodes, count(r) AS relationships"
+        )
+        return _result("generic_counts", cypher, {}, "统计节点总数与关系总数")
+
+    if re.search(r"整张|全部|整个|所有|全图", text) and re.search(
+        r"关系图|网络图|图谱|可视化|画", text
+    ):
+        cypher = "MATCH p=()-[r]->() RETURN p LIMIT $limit"
+        return _result(
+            "graph_all",
+            cypher,
+            {"limit": min(limit, 100)},
+            "画出整张图谱的关系图（返回路径 p，Neo4j Browser 可直接出图）",
+        )
+
+    if re.search(r"节点样例|所有节点|列出.*节点|有哪些节点", text) and "关系" not in text:
+        cypher = "MATCH (n) RETURN n LIMIT $limit"
+        return _result(
+            "nodes_sample",
+            cypher,
+            {"limit": min(limit, 50)},
+            "列出节点样例（返回节点，Neo4j Browser 可直接看图）",
+        )
+
     account = _extract_account(text)
     amount_filter = _extract_amount_filter(text)
     date_range = _extract_date_range(text)

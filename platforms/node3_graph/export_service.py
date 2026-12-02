@@ -138,8 +138,10 @@ def export_bundle(client, cfg: dict) -> dict:
         "platform": "Node3 图分析平台",
         "neo4j_uri": bundle["neo4j_uri"],
         "graph": {
-            "accounts": summary["accounts"],
-            "transfers": summary["transfers"],
+            "nodes": summary.get("nodes", 0),
+            "relationships": summary.get("relationships", 0),
+            "accounts": summary.get("accounts", 0),
+            "transfers": summary.get("transfers", 0),
             "query_ms": summary.get("query_ms"),
         },
         "counts": {

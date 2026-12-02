@@ -69,12 +69,15 @@ def _caption(df: pd.DataFrame, elapsed_ms=None, unit: str = "行") -> None:
 
 def render_summary(payload: dict) -> None:
     summary = payload.get("summary") or payload
-    graph = pd.DataFrame(
-        [
-            {"项目": "账户节点 (:Account)", "数值": summary.get("accounts", 0)},
-            {"项目": "转账关系 [:TRANSFER]", "数值": summary.get("transfers", 0)},
-        ]
-    )
+    rows = [
+        {"项目": "节点总数（全部标签）", "数值": summary.get("nodes", 0)},
+        {"项目": "关系总数（全部类型）", "数值": summary.get("relationships", 0)},
+    ]
+    if summary.get("accounts"):
+        rows.append({"项目": "其中：账户节点 (:Account)", "数值": summary.get("accounts", 0)})
+    if summary.get("transfers"):
+        rows.append({"项目": "其中：转账关系 [:TRANSFER]", "数值": summary.get("transfers", 0)})
+    graph = pd.DataFrame(rows)
     st.dataframe(graph, width="stretch", hide_index=True)
     st.download_button(
         "下载 CSV",
@@ -85,9 +88,9 @@ def render_summary(payload: dict) -> None:
         width="stretch",
     )
     _caption(graph, summary.get("query_ms"), unit="项")
-    if not summary.get("accounts") or not summary.get("transfers"):
+    if not summary.get("nodes"):
         st.warning(
-            "当前图谱为空：请先在 Node1 跑完一次任务并导入交易数据，"
+            "当前图谱为空：请先导入数据（Node1 任务或其它数据源），"
             "再回到本页点击“刷新状态”。空图谱下其余按钮也不会报错，只会给出空结果提示。"
         )
 

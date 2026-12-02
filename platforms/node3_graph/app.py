@@ -2,7 +2,7 @@
 """警链智析 · 图分析平台（Node3）入口。
 
 职责：
-- 顶部显示 Neo4j 连接状态（地址 / 在线 / 账户数 / 转账边数 / 最近查询耗时）；
+- 顶部显示 Neo4j 连接状态（地址 / 在线 / 节点总数 / 关系总数 / 最近查询耗时）；
 - 六个预设按钮，操作员不需要记 Cypher：
   ① 图谱规模  ② 多层归集 Top N  ③ 环形转账链  ④ 快进快出
   ⑤ 指定账户资金往来  ⑥ 导出当前证据
@@ -54,7 +54,7 @@ APP_NAME = "警链智析 · 图分析平台（Node3）"
 APP_SUB = "Neo4j 资金图谱 · 六个预设按钮 · 只读 · 证据导出"
 
 PRESETS = [
-    ("summary", "① 图谱规模", "账户节点数与转账边数"),
+    ("summary", "① 图谱规模", "节点总数与关系总数（含账户/转账细分）"),
     ("fan_in", "② 多层归集 Top N", "24h 内多上游汇入、金额接近"),
     ("rings", "③ 环形转账链", "时间递增、金额逐跳衰减的闭环"),
     ("fast_io", "④ 快进快出", "48h 内转出 ≥95% 的过渡账户"),
@@ -63,7 +63,7 @@ PRESETS = [
 ]
 
 PANEL_TITLES = {
-    "summary": ("图谱规模", "账户数 / 转账边数"),
+    "summary": ("图谱规模", "节点总数 / 关系总数（含账户/转账细分）"),
     "fan_in": ("多层归集 Top N", "24 小时内 ≥4 个上游汇入、金额离散系数 ≤0.15"),
     "rings": ("环形转账链", "3~6 跳闭环，时间递增、金额逐笔衰减"),
     "fast_io": ("快进快出", "48 小时内转出 ≥95%，账户总交易笔数 ≤8"),
@@ -116,6 +116,8 @@ def status_snapshot(uri: str, user: str, password: str, database: str, timeout_s
     result = {
         "online": False,
         "error": "",
+        "nodes": 0,
+        "relationships": 0,
         "accounts": 0,
         "transfers": 0,
         "elapsed_ms": 0.0,
@@ -126,7 +128,14 @@ def status_snapshot(uri: str, user: str, password: str, database: str, timeout_s
         result.update({"online": check["online"], "error": check["error"], "elapsed_ms": check["elapsed_ms"]})
         if check["online"]:
             summary = graph_service.graph_summary(probe)
-            result.update({"accounts": summary["accounts"], "transfers": summary["transfers"]})
+            result.update(
+                {
+                    "nodes": summary["nodes"],
+                    "relationships": summary["relationships"],
+                    "accounts": summary["accounts"],
+                    "transfers": summary["transfers"],
+                }
+            )
     except Exception as exc:  # noqa: BLE001 - 状态检测失败要能显示原因
         result.update({"online": False, "error": describe_exception(exc)})
     finally:
@@ -236,7 +245,12 @@ with st.sidebar:
         unsafe_allow_html=True,
     )
     st.markdown(theme.pill(f"地址 {cfg['neo4j_uri']}", "muted"), unsafe_allow_html=True)
-    st.markdown(theme.pill(f"账户 {fmt_int(status['accounts'])} · 边 {fmt_int(status['transfers'])}", "info"), unsafe_allow_html=True)
+    st.markdown(
+        theme.pill(
+            f"节点 {fmt_int(status['nodes'])} · 关系 {fmt_int(status['relationships'])}", "info"
+        ),
+        unsafe_allow_html=True,
+    )
     if share.get("readable"):
         st.markdown(theme.pill("Node1 共享 · 已连接", "ok"), unsafe_allow_html=True)
     else:
@@ -272,8 +286,8 @@ def kpi_row() -> None:
     cards = [
         ("Neo4j 地址", cfg["neo4j_uri"], f"用户 {cfg['neo4j_user']} · 密码已隐藏", theme.ACCENT, True),
         ("连接状态", "在线" if status["online"] else "离线", status["error"] or f"检测耗时 {fmt_ms(status['elapsed_ms'])}", theme.GREEN if status["online"] else theme.RED, False),
-        ("账户数", fmt_int(status["accounts"]), "MATCH (n:Account)", theme.PURPLE, False),
-        ("转账边数", fmt_int(status["transfers"]), "MATCH ()-[r:TRANSFER]->()", theme.GOLD, False),
+        ("节点总数", fmt_int(status["nodes"]), f"其中账户 {fmt_int(status['accounts'])}", theme.PURPLE, False),
+        ("关系总数", fmt_int(status["relationships"]), f"其中转账 {fmt_int(status['transfers'])}", theme.GOLD, False),
         ("最近查询耗时", fmt_ms(st.session_state["last_query"].get("ms")) if st.session_state["last_query"] else "—", (f"{st.session_state['last_query'].get('label')} · {st.session_state['last_query'].get('at')}" if st.session_state["last_query"] else "点击任意预设按钮后显示"), theme.MUTED, False),
     ]
     for column, (label, value, hint, accent, small) in zip(columns, cards):
@@ -411,7 +425,7 @@ else:
         )
     with columns[3]:
         st.markdown(
-            theme.kpi_card("图平台账户数", fmt_int(status["accounts"]), f"边 {fmt_int(status['transfers'])}", theme.PURPLE, False),
+            theme.kpi_card("图平台节点数", fmt_int(status["nodes"]), f"关系 {fmt_int(status['relationships'])}", theme.PURPLE, False),
             unsafe_allow_html=True,
         )
     if evidence.get("name"):

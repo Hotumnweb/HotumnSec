@@ -71,7 +71,11 @@ def main() -> int:
         def _summary():
             nonlocal summary
             summary = graph_service.graph_summary(client)
-            return True, f"账户 {summary['accounts']} / 转账 {summary['transfers']} / {summary['query_ms']} ms"
+            return True, (
+                f"节点 {summary['nodes']} / 关系 {summary['relationships']}"
+                f"（账户 {summary['accounts']} / 转账 {summary['transfers']}）"
+                f" / {summary['query_ms']} ms"
+            )
 
         check("① 图谱规模", _summary)
 
@@ -179,6 +183,41 @@ def main() -> int:
             return True, f"参数已内联并可独立执行，返回 {len(response['rows'])} 行"
 
         check("Cypher 参数内联（可直接粘贴 Neo4j Browser）", _nl2cypher_literal)
+
+        def _generic_rules():
+            labels = nl2cypher.translate("统计各类节点数量")
+            rels = nl2cypher.translate("统计各类关系数量")
+            graph = nl2cypher.translate("画出整张图谱的关系图")
+            if labels.get("intent") != "schema_labels" or rels.get("intent") != "schema_rel_types":
+                return False, "通用统计问法未识别"
+            if graph.get("intent") != "graph_all":
+                return False, "整图问法未识别"
+            assert_readonly(graph["cypher"])
+            return True, "节点/关系类型统计与整图路径查询均生成成功"
+
+        check("通用问法（不依赖业务模型）", _generic_rules)
+
+        def _schema_snapshot():
+            import schema as schema_lib
+
+            snap = schema_lib.snapshot(client)
+            if snap.get("error"):
+                return False, snap["error"]
+            return True, (
+                f"读取到 {len(snap['labels'])} 类节点 / {len(snap['rel_types'])} 类关系"
+                f"（empty={snap['empty']}）"
+            )
+
+        check("图谱结构探测（运行时）", _schema_snapshot)
+
+        def _explain_guard():
+            ok_valid, _err1 = client.explain("MATCH (n) RETURN n LIMIT 1")
+            ok_invalid, err2 = client.explain("MATCH (n) RETRN n")
+            if ok_valid and not ok_invalid:
+                return True, "合法语法通过、非法语法被 EXPLAIN 拒绝"
+            return False, f"ok_valid={ok_valid} ok_invalid={ok_invalid} err={str(err2)[:80]}"
+
+        check("EXPLAIN 语法校验", _explain_guard)
 
         def _llm_status():
             if not cfg.get("llm_enabled"):

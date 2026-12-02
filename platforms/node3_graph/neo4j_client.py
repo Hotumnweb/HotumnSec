@@ -82,9 +82,42 @@ def assert_readonly(query: str) -> str:
 
 
 def _safe_value(value):
-    """Neo4j 的 Node/Relationship/Temporal 等对象转成页面/CSV 友好的值。"""
+    """Neo4j 的 Node/Relationship/Path/Temporal 对象转成页面/CSV/绘图友好的值。
+
+    Node/Relationship/Path 转成带 ``_kind`` 的结构化 dict，前端据此画关系图；
+    普通属性值保持原样。
+    """
     if value is None or isinstance(value, (str, int, float, bool)):
         return value
+    try:
+        from neo4j.graph import Node, Path, Relationship
+    except Exception:  # noqa: BLE001 - 老版本驱动没有这些类型
+        Node = Path = Relationship = ()  # type: ignore[assignment]
+
+    if isinstance(value, Node):
+        return {
+            "_kind": "node",
+            "element_id": getattr(value, "element_id", None),
+            "labels": list(value.labels),
+            "properties": {str(key): _safe_value(item) for key, item in value.items()},
+        }
+    if isinstance(value, Relationship):
+        start = getattr(value, "start_node", None)
+        end = getattr(value, "end_node", None)
+        return {
+            "_kind": "rel",
+            "element_id": getattr(value, "element_id", None),
+            "type": value.type,
+            "start": getattr(start, "element_id", None),
+            "end": getattr(end, "element_id", None),
+            "properties": {str(key): _safe_value(item) for key, item in value.items()},
+        }
+    if isinstance(value, Path):
+        return {
+            "_kind": "path",
+            "nodes": [_safe_value(node) for node in value.nodes],
+            "relationships": [_safe_value(rel) for rel in value.relationships],
+        }
     if isinstance(value, dict):
         return {str(key): _safe_value(item) for key, item in value.items()}
     if isinstance(value, (list, tuple, set)):
@@ -172,6 +205,23 @@ class GraphClient:
             "elapsed_ms": round((time.perf_counter() - started) * 1000, 1),
             "truncated": truncated,
         }
+
+    def explain(self, query: str) -> tuple[bool, str]:
+        """用 EXPLAIN 校验 Cypher 语法/语义（不执行数据），返回 (ok, error)。"""
+        try:
+            text = assert_readonly(query)
+        except QueryError as exc:
+            return False, str(exc)
+        try:
+            session = self._get_driver().session(
+                default_access_mode=READ_ACCESS,
+                database=self.database,
+            )
+            with session:
+                session.run("EXPLAIN " + text, {}, timeout=float(self.timeout_s)).consume()
+            return True, ""
+        except Exception as exc:  # noqa: BLE001
+            return False, sanitize_error(exc)
 
 
 def sanitize_error(exc: Exception) -> str:

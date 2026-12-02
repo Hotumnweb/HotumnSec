@@ -58,24 +58,42 @@ SUSPECT_COLUMNS = ["account", "sources"]
 
 
 def graph_summary(client) -> dict:
-    """统计账户数与转账边数（两条独立查询，与提示词一致）。"""
+    """统计图谱规模：通用节点/关系总数 + 账户/转账数量（若存在该模型）。"""
     started = datetime.now()
     try:
-        accounts = client.run(
-            "MATCH (n:Account) RETURN count(n) AS accounts", limit=1
-        )
-        transfers = client.run(
-            "MATCH ()-[r:TRANSFER]->() RETURN count(r) AS transfers", limit=1
-        )
+        nodes_result = client.run("MATCH (n) RETURN count(n) AS nodes", limit=1)
+        rels_result = client.run("MATCH ()-[r]->() RETURN count(r) AS relationships", limit=1)
     except Exception:
         raise
-    accounts_value = accounts["rows"][0]["accounts"] if accounts["rows"] else 0
-    transfers_value = transfers["rows"][0]["transfers"] if transfers["rows"] else 0
+    nodes = int((nodes_result["rows"][0]["nodes"] if nodes_result["rows"] else 0) or 0)
+    relationships = int(
+        (rels_result["rows"][0]["relationships"] if rels_result["rows"] else 0) or 0
+    )
+
+    accounts = 0
+    transfers = 0
+    try:
+        account_rows = client.run("MATCH (n:Account) RETURN count(n) AS c", limit=1)["rows"]
+        accounts = int((account_rows[0]["c"] if account_rows else 0) or 0)
+    except Exception:  # noqa: BLE001 - 没有 Account 标签时按 0 处理
+        accounts = 0
+    try:
+        transfer_rows = client.run("MATCH ()-[r:TRANSFER]->() RETURN count(r) AS c", limit=1)["rows"]
+        transfers = int((transfer_rows[0]["c"] if transfer_rows else 0) or 0)
+    except Exception:  # noqa: BLE001
+        transfers = 0
+
     return {
-        "accounts": int(accounts_value or 0),
-        "transfers": int(transfers_value or 0),
+        "nodes": nodes,
+        "relationships": relationships,
+        "accounts": accounts,
+        "transfers": transfers,
         "elapsed_ms": round((datetime.now() - started).total_seconds() * 1000, 1),
-        "query_ms": round(accounts["elapsed_ms"] + transfers["elapsed_ms"], 1),
+        "query_ms": round(
+            nodes_result["elapsed_ms"]
+            + rels_result["elapsed_ms"],
+            1,
+        ),
     }
 
 
