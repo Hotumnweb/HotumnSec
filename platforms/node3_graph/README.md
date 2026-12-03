@@ -234,44 +234,64 @@ $env:NODE1_SHARE="\\192.168.0.199\JingLianShare"
 > 安全提醒：`config.json` 里的密码是本机演示库的口令，团队仓库已有相同口令的部署文档；
 > 正式环境请改成环境变量注入，不要提交真实口令。
 
-## LAN 接入（Node1 → Node3）
+## 内网三机拓扑与 LAN 接入
 
-Node1 要把真实图谱写进 Node3，需要三层都通：**Neo4j 监听 LAN → 防火墙放行 → Node1 侧改 URI**。
+练习/演示使用三机内网（每台机器一个网段，中间由网关路由）：
+
+| 机器 | 内网地址 | 服务 |
+| --- | --- | --- |
+| Node1 总控 | `192.168.10.1` | 主平台 8501、共享 `\\192.168.10.1\JingLianShare` |
+| Node2 算力 | `192.168.20.1` | 算力平台 8502、Ollama 11434 |
+| Node3 图平台 | `192.168.30.1` | 图分析平台 8503、Neo4j 7474/7475/7687 |
+
+网关：Node3 侧为 `192.168.30.254`，它负责 10/20/30 三个网段之间的路由。
+
+### 0. Node3 到 10/20 网段的路由（必须！重启后要仍在）
+
+Node3 默认只有 `192.168.30.0/24` 直连；不配路由时去 Node1/Node2 的包会走默认路由（外网）而超时。
+用管理员 PowerShell 执行（`-p` 是永久路由，重启不丢）：
+
+```powershell
+route -p add 192.168.10.0 mask 255.255.255.0 192.168.30.254 metric 10
+route -p add 192.168.20.0 mask 255.255.255.0 192.168.30.254 metric 10
+```
+
+或在本目录运行（会弹 UAC）：`powershell -ExecutionPolicy Bypass -File .\setup_internal.ps1`
+
+验证：
+
+```powershell
+Test-NetConnection 192.168.10.1 -Port 8501   # True
+Test-NetConnection 192.168.20.1 -Port 8502   # True
+```
 
 ### 1. Neo4j 监听 LAN（已在本机完成）
 
-`E:\neo4j\neo4j-community-5.26.33\conf\neo4j.conf`（改前已备份为 `neo4j.conf.bak_lan_*`）：
+`E:\neo4j\neo4j-community-5.26.33\conf\neo4j.conf`（备份为 `neo4j.conf.bak_lan_*`）：
 
 ```ini
 server.default_listen_address=0.0.0.0
 server.bolt.listen_address=:7687
-server.http.listen_address=:7474
+server.http.listen_address=:7475
 ```
 
-改完重启 Neo4j，启动日志应出现：
+日志应出现 `Bolt enabled on 0.0.0.0:7687.`；本机 `bolt://192.168.30.1:7687` 用
+`neo4j/fraud2026` 可连接（7474 由 Browser 界面占用，Neo4j HTTP API 在 7475）。
 
-```text
-Bolt enabled on 0.0.0.0:7687.
-HTTP enabled on 0.0.0.0:7474.
-```
-
-本机自测（在 Node3 上）：`Test-NetConnection 192.168.30.1 -Port 7687` / `-Port 7474` 均返回 `True`，
-`bolt://192.168.30.1:7687` 用 `neo4j/fraud2026` 可连接查询。
-
-### 2. 防火墙只放行 Node1/Node2（已添加，管理员权限）
+### 2. 防火墙只放行内网三机（已添加，管理员权限）
 
 ```powershell
-New-NetFirewallRule -DisplayName "Neo4j Bolt from Node1/Node2" `
-  -Direction Inbound -Protocol TCP -LocalPort 7687 `
-  -RemoteAddress 192.168.30.0/24,192.168.0.199,192.168.0.200 -Action Allow
+New-NetFirewallRule -DisplayName "Neo4j Bolt from LAN" -Direction Inbound -Protocol TCP `
+  -LocalPort 7687 -RemoteAddress 192.168.30.0/24,192.168.10.0/24,192.168.20.0/24 -Action Allow
 
-New-NetFirewallRule -DisplayName "Neo4j HTTP from Node1/Node2" `
-  -Direction Inbound -Protocol TCP -LocalPort 7474 `
-  -RemoteAddress 192.168.30.0/24,192.168.0.199,192.168.0.200 -Action Allow
+New-NetFirewallRule -DisplayName "Neo4j HTTP from LAN" -Direction Inbound -Protocol TCP `
+  -LocalPort 7474 -RemoteAddress 192.168.30.0/24,192.168.10.0/24,192.168.20.0/24 -Action Allow
+
+New-NetFirewallRule -DisplayName "Node3 Platform 8503 from LAN" -Direction Inbound -Protocol TCP `
+  -LocalPort 8503 -RemoteAddress 192.168.30.0/24,192.168.10.0/24,192.168.20.0/24 -Action Allow
 ```
 
-本机三个防火墙配置当前都是 `OFF`（内网本来可访问），规则已建好，等以后开启防火墙时生效，
-且只允许 Node1/Node2 访问 7687/7474；未对公网暴露。
+本机三个防火墙 profile 当前都是 `OFF`；规则已建好，以后开启防火墙时只允许内网三机访问上述端口。
 
 ### 3. Node1 侧切换图数据库（由 Node1 执行，Node3 不改 Node1）
 
@@ -284,16 +304,19 @@ Node1 重启主平台后跑一条真实任务，即把图谱写入 Node3；Node3
 
 ### 4. Node1 共享目录（任务号 / 证据对照）
 
-在 Node3 建立只读 SMB 会话（凭据存 Windows 凭据管理器，`/persistent:yes`）：
+在 Node3 建立只读 SMB 会话（内网地址 + 凭据存 Windows 凭据管理器，`/persistent:yes`）：
 
 ```powershell
-cmdkey /add:192.168.0.199 /user:192.168.0.199\jlzx_reader /pass:<password>
-net use \\192.168.0.199\JingLianShare /persistent:yes
-Test-Path \\192.168.0.199\JingLianShare\runtime\tasks   # True
-Test-Path \\192.168.0.199\JingLianShare\reports         # True
+cmdkey /add:192.168.10.1 /user:192.168.10.1\jlzx_reader /pass:<password>
+net use \\192.168.10.1\JingLianShare /persistent:yes
+Test-Path \\192.168.10.1\JingLianShare\runtime\tasks   # True
+Test-Path \\192.168.10.1\JingLianShare\reports         # True
 ```
 
+也可直接运行本目录的 `setup_internal.ps1 -ReaderPassword <password>` 一次完成“加路由 + 映射共享”。
+
 平台读取 `runtime/tasks/*.json` 与 `reports/*_evidence.json`，页面底部显示最新任务号与强/弱证据数量。
+共享不可用时只提示“未连接”，不影响图查询与导出。
 
 > 密码不写入仓库、不显示在页面正文；仓库里只有占位符 `<password>`。
 

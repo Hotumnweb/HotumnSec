@@ -3,12 +3,12 @@
   "neo4j_user": "neo4j",
   "neo4j_password": "fraud2026",
   "neo4j_database": "",
-  "node1_share": "",
+  "node1_share": "\\\\192.168.10.1\\JingLianShare",
   "table_rows": 200,
   "query_timeout_s": 60,
   "share_timeout_note": true,
   "llm_enabled": true,
-  "llm_base_url": "http://192.168.0.200:11434",
+  "llm_base_url": "http://192.168.20.1:11434",
   "llm_model": "qwen3.5-9b-tools:q4km",
   "llm_timeout_s": 120
 }
