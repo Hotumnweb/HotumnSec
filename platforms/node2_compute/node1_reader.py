@@ -22,7 +22,8 @@ from pathlib import Path
 
 from diagnose import explain_share
 
-DEFAULT_SHARE = r"\\192.168.0.199\JingLianShare"
+DEFAULT_SHARE = r"\\192.168.10.1\JingLianShare"
+LEGACY_SHARE = r"\\192.168.0.199\JingLianShare"
 ENV_VAR = "NODE1_SHARE"
 
 MAX_JSON_BYTES = 20 * 1024 * 1024
@@ -48,7 +49,7 @@ def _now() -> str:
 
 
 def resolve_share(cfg: dict | None = None) -> dict:
-    """确定生效的共享目录：config.json 显式填写 > 环境变量 > 默认 UNC。"""
+    """确定生效的共享目录：config.json 显式填写 > 环境变量 > 自动探测 10/0 网段。"""
     cfg = cfg or {}
     configured = str(cfg.get("node1_share") or "").strip()
     if configured:
@@ -56,7 +57,18 @@ def resolve_share(cfg: dict | None = None) -> dict:
     env_value = os.getenv(ENV_VAR, "").strip()
     if env_value:
         return {"path": env_value, "source": f"环境变量 {ENV_VAR}"}
-    return {"path": DEFAULT_SHARE, "source": "默认值"}
+
+    # 没有显式配置时，优先 10 网段，其次旧 0 网段；两者都不可达则返回默认值供页面报错。
+    for candidate, source in (
+        (DEFAULT_SHARE, "默认值（192.168.10.1）"),
+        (LEGACY_SHARE, "默认值（旧 192.168.0.199）"),
+    ):
+        try:
+            if Path(candidate).exists():
+                return {"path": candidate, "source": source}
+        except OSError:
+            continue
+    return {"path": DEFAULT_SHARE, "source": "默认值（未连通）"}
 
 
 def _read_json(path: Path) -> dict:
@@ -337,7 +349,7 @@ def share_enable_hint(share_text: str) -> str:
         "  New-SmbShare -Name 'JingLianShare' -Path '<Node1 项目目录>' -ReadAccess 'Everyone'\n"
         "  Get-NetFirewallRule -DisplayGroup '文件和打印机共享' | Enable-NetFirewallRule\n"
         "在本机确认连通：\n"
-        f"  Test-NetConnection {host or '192.168.0.199'} -Port 445\n"
-        "  net use \\\\192.168.0.199\\JingLianShare\n"
+        f"  Test-NetConnection {host or '192.168.10.1'} -Port 445\n"
+        "  net use \\\\192.168.10.1\\JingLianShare\n"
         "若 SMB 不可用，直接在“任务与证据”页上传 evidence JSON，同样可以生成报告。"
     )

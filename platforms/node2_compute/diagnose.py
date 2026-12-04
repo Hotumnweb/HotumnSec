@@ -133,7 +133,7 @@ def explain_share(path: str, exc: Any = None, exists: bool | None = None) -> dic
             "网络路径不可达（WinError 53）",
             "Node1 的 SMB 服务端口（445）没有放通，或共享服务未启动。",
             "在 Node1 上确认 JingLianShare 已创建、防火墙放通 TCP 445 与文件共享；"
-            "本机可用 `Test-NetConnection 192.168.0.199 -Port 445` 验证；"
+            "本机可用 `Test-NetConnection 192.168.10.1 -Port 445` 验证；"
             "不通时先用“手动上传 evidence JSON”完成研判。",
             raw,
         )
@@ -155,7 +155,7 @@ def explain_share(path: str, exc: Any = None, exists: bool | None = None) -> dic
         return _result(
             "网络连接冲突（Windows 错误 %s）" % code,
             "同一目标已有不同凭据的连接，或网络地址不可达。",
-            "执行 `net use \\\\192.168.0.199\\JingLianShare /delete` 后重试，检查网络连通性。",
+            "执行 `net use \\\\192.168.10.1\\JingLianShare /delete` 后重试，检查网络连通性。",
             raw,
         )
     if exists is False:

@@ -10,7 +10,7 @@
 | Ollama | `http://127.0.0.1:11434`（本机） |
 | 模型 | `qwen3.5-9b-tools:q4km`（以 `ollama list` 为准） |
 | GPU | NVIDIA RTX 5060 Laptop，8151 MiB |
-| 数据源 | Node1 共享目录 `\\192.168.0.199\JingLianShare`（只读） |
+| 数据源 | Node1 共享目录 `\\192.168.10.1\JingLianShare`（只读） |
 | 配置 | `platforms/node2_compute/config.json` |
 | 产物 | `platforms/node2_compute/artifacts/`（报告 / 上传证据 / 操作日志） |
 
@@ -61,12 +61,12 @@ SMB 会话属于当前 Windows 登录会话，重启或注销后会消失。`sta
 手动重建（密码换成实际值）：
 
 ```bat
-cmdkey /add:192.168.0.199 /user:192.168.0.199\jlzx_reader /pass:<密码>
-net use \\192.168.0.199\JingLianShare /persistent:yes
-Test-Path \\192.168.0.199\JingLianShare\runtime\tasks
+cmdkey /add:192.168.10.1 /user:192.168.10.1\jlzx_reader /pass:<密码>
+net use \\192.168.10.1\JingLianShare /persistent:yes
+Test-Path \\192.168.10.1\JingLianShare\runtime\tasks
 ```
 
-查看已保存凭据：`cmdkey /list`（应出现 `Domain:target=192.168.0.199`、用户 `jlzx_reader`）。
+查看已保存凭据：`cmdkey /list`（应出现 `Domain:target=192.168.10.1`、用户 `jlzx_reader`）。
 
 ### 方式 B：PowerShell
 
@@ -93,9 +93,14 @@ python -m streamlit run app.py --server.port 8502 --server.address 0.0.0.0 --ser
 > 平台已在 `.streamlit/config.toml` 固定 `browser.serverAddress = "192.168.20.1"`，
 > 启动只显示内网 URL，不再显示 `External URL`（公网出口地址）。练习时不需要外网。
 >
-> 地址现状：Node2 内网 `192.168.20.1`（以太网）；Node1 仍是 `192.168.0.199`（WLAN），
-> 所以共享路径保持 `\\192.168.0.199\JingLianShare`。如果 Node1 也接入 20 网段，
-> 在配置页把 `NODE1_SHARE` 覆盖成新的 `\\192.168.20.x\JingLianShare` 即可。
+> 地址现状（离线三平台）：
+> - Node2 内网 `192.168.20.1`（以太网），平台 `http://192.168.20.1:8502`；
+> - Node1 内网 `192.168.10.1`，平台 8501，共享 `\\192.168.10.1\JingLianShare`；
+> - Node3 内网 `192.168.30.1`，图平台 8503。
+>
+> **离线练习时请断开/禁用 Wi-Fi**，只保留 20 网段以太网：
+> 否则 Wi-Fi 的默认路由（metric 更低）会抢占去 10/30 网段的流量，Node2 会 ping 不通 Node1/Node3。
+> 只保留以太网后，默认路由走 `192.168.20.254`，10/20/30 三网段互通。
 
 ---
 
@@ -170,7 +175,7 @@ platforms/node2_compute/
 
 1. `config.json` 的 `node1_share`（页面里“NODE1_SHARE 覆盖”）；
 2. 环境变量 `NODE1_SHARE`；
-3. 默认 `\\192.168.0.199\JingLianShare`。
+3. 默认 `\\192.168.10.1\JingLianShare`。
 
 只读文件：
 
@@ -205,8 +210,8 @@ New-NetFirewallRule -DisplayName "JingLianShare SMB from Node2" `
 Node2 侧（与运行平台同一个 Windows 用户）：
 
 ```powershell
-net use \\192.168.0.199\JingLianShare /user:192.168.0.199\jlzx_reader <password> /persistent:yes
-Test-Path \\192.168.0.199\JingLianShare\runtime\tasks
+net use \\192.168.10.1\JingLianShare /user:192.168.10.1\jlzx_reader <password> /persistent:yes
+Test-Path \\192.168.10.1\JingLianShare\runtime\tasks
 ```
 
 ### 开发自测数据（不是平台数据源）
@@ -263,7 +268,7 @@ python scripts\ui_smoke.py
 
 实测（2026-11-28，RTX 5060 Laptop / qwen3.5-9b-tools:q4km / num_ctx=8192 / max_tokens=1800）：
 
-- Node1 共享：`\\192.168.0.199\JingLianShare` 已连通（445 放通，只读账号 jlzx_reader）；
+- Node1 共享：`\\192.168.10.1\JingLianShare` 已连通（445 放通，只读账号 jlzx_reader）；
 - 真实任务：`T20261128_210326_0ef9`（data/imports/transactions.csv，42,175 条；Node1 耗时 54 s）；
 - 真实证据：归集 10、环链 12、快进快出命中 37、强证据 61、唯一辅助 32（重叠 5）、可疑 93；
 - 报告：989 tokens / 32.77 s / 31.35 tok/s，来源“Node1 最新任务 evidence.json”，完整四段、未触顶；
@@ -296,7 +301,7 @@ python scripts\ui_smoke.py
 | 8502 可访问 | `app.py` / `.streamlit/config.toml` | `curl http://192.168.20.1:8502/_stcore/health` |
 | 可读取本机 Ollama | 配置页、GPU 页 | `scripts/selftest.py` 第 2 步 |
 | GPU 检测真实 | `gpu_probe.py` | `scripts/selftest.py` 第 3 步 |
-| Node1 真实任务/证据 | `node1_reader.py`、任务页 | `Test-Path \\192.168.0.199\JingLianShare\runtime\tasks` |
+| Node1 真实任务/证据 | `node1_reader.py`、任务页 | `Test-Path \\192.168.10.1\JingLianShare\runtime\tasks` |
 | 能生成一份报告 | 报告页 / `report_service.py` | `scripts/selftest.py` 第 8 步 |
 | 任务时间线与日志可读 | `timeline.py`、日志页 | 连接 Node1 后任务页/日志页 |
 | 不修改 Node1/Node3 | 全平台只写 artifacts | 自测里的 evidence 哈希校验 |

@@ -149,7 +149,7 @@ def render() -> None:
             node1_share = st.text_input(
                 "NODE1_SHARE 覆盖（可留空）",
                 value=cfg["node1_share"],
-                help="留空时依次使用环境变量 NODE1_SHARE、默认 \\\\192.168.0.199\\JingLianShare。",
+                help="留空时依次使用环境变量 NODE1_SHARE、默认 \\\\192.168.10.1\\JingLianShare。",
             )
             submitted = st.form_submit_button(
                 "保存配置到 config.json", type="primary", width="stretch"
