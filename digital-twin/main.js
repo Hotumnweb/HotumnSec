@@ -1,4 +1,4 @@
-﻿import * as THREE from "three";
+import * as THREE from "three";
 import { OrbitControls } from "./vendor/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "./vendor/jsm/loaders/GLTFLoader.js";
 import { EffectComposer } from "./vendor/jsm/postprocessing/EffectComposer.js";
@@ -63,6 +63,8 @@ controls.maxPolarAngle = Math.PI * 0.46;
 controls.enablePan = false;
 controls.autoRotate = true;
 controls.autoRotateSpeed = 0.12;
+const __spin = parseFloat(new URLSearchParams(location.search).get("spin") || "");
+if (!Number.isNaN(__spin)) controls.autoRotateSpeed = __spin;
 
 const composer = new EffectComposer(renderer);
 composer.setSize(innerWidth, innerHeight);
