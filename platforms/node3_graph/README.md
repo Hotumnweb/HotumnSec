@@ -246,6 +246,43 @@ $env:NODE1_SHARE="\\192.168.0.199\JingLianShare"
 
 网关：Node3 侧为 `192.168.30.254`，它负责 10/20/30 三个网段之间的路由。
 
+### 重启 / 完全断网后的启动顺序（三平台自检）
+
+比赛环境可能“拔掉外网 + 重启电脑”，按下面顺序即可恢复：
+
+1. **Node1（192.168.10.1）**：启动其主平台（8501）；如需出图数据，先跑一条任务写图库。
+2. **Node2（192.168.20.1）**：启动算力平台（8502）；大模型需要时确认 Ollama `11434` 在线。
+3. **Node3（本机 192.168.30.1）**：双击/运行 `platforms\node3_graph\run.cmd`，它会按顺序完成：
+   - 检查/启动 Neo4j（7687，窗口保留）；
+   - 检查/启动 Neo4j Browser 静态页（7474）；
+   - 启动图分析平台（8503，`--server.address 0.0.0.0`）；
+   - **[6/6] 内网自检**：到 Node1/Node2 的路由、Node1 8501、Node2 8502、Node1 共享。
+
+自检全 OK 时输出类似：
+
+```text
+[6/6] Internal LAN check (routes / Node1 / Node2 / share)
+  route 192.168.10.0/24      OK    via 192.168.30.254
+  route 192.168.20.0/24      OK    via 192.168.30.254
+  Node1 8501 (192.168.10.1)  OK
+  Node2 8502 (192.168.20.1)  OK
+  Node1 share                OK
+  Internal LAN: all OK
+```
+
+断网不影响本机启动：Neo4j/平台/Browser 都只监听本机/内网；Node3 的 LAN 地址由 `lan_ip.ps1` 自动探测（优先 `192.168.30.*`）。
+到 10/20 网段的两条路由和 Node1 共享凭据都已**持久化**（`route -p` + `cmdkey` + `/persistent:yes`），正常重启不丢。
+
+若 `[6/6]` 出现 FAIL：
+
+| 现象 | 处理 |
+| --- | --- |
+| `route 192.168.10.0/24` / `20.0/24` 缺失 | 管理员运行 `setup_internal.ps1` 重新加永久路由 |
+| `Node1 8501` FAIL | Node1 机器上启动主平台（`start_platform.bat`），确认监听 `192.168.10.1:8501` |
+| `Node2 8502` FAIL | Node2 机器上启动算力平台 |
+| `Node1 share` FAIL | `net use \\192.168.10.1\JingLianShare /persistent:yes`（凭据已保存） |
+
+
 ### 0. Node3 到 10/20 网段的路由（必须！重启后要仍在）
 
 Node3 默认只有 `192.168.30.0/24` 直连；不配路由时去 Node1/Node2 的包会走默认路由（外网）而超时。

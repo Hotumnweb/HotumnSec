@@ -59,6 +59,9 @@ echo  [5/5] Waiting for platform ...
 call :wait_http 8503 90
 if errorlevel 1 goto :fail_platform
 
+echo  [6/6] Internal LAN check (routes / Node1 / Node2 / share)
+powershell -NoProfile -ExecutionPolicy Bypass -File "%PLATFORM_DIR%\check_internal.ps1"
+
 echo.
 echo  ------------------------------------------------------------
 echo   Platform   : %PLATFORM_URL%
