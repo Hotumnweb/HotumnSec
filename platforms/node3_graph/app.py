@@ -37,7 +37,7 @@ import streamlit as st  # noqa: E402
 import config as platform_config  # noqa: E402
 import export_service  # noqa: E402
 import graph_service  # noqa: E402
-import nl_panel  # noqa: E402
+import cypher_panel  # noqa: E402
 import node1_share  # noqa: E402
 import panels  # noqa: E402
 import theme  # noqa: E402
@@ -332,9 +332,9 @@ if payload.get("error"):
 else:
     RENDERERS[active](payload)
 
-# ---------------------------------------------------------------- 自然语言查询
+# ---------------------------------------------------------------- Cypher 查询
 
-nl_panel.render(client, cfg)
+cypher_panel.render(client)
 
 # ---------------------------------------------------------------- 高级查询（折叠）
 
